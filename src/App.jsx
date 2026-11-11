@@ -1,23 +1,31 @@
+import AppRoutes from "./routes/AppRoutes";
+
+import { UserProvider } from "./context/UserContext";
+import { InventoryProvider } from "./context/InventoryContext";
+import { WarehouseStockProvider } from "./context/WarehouseStockContext";
+import { TransactionProvider } from "./context/TransactionContext";
+import { MaterialRequestProvider } from "./context/MaterialRequestContext";
+import { StockAdjustmentProvider } from "./context/StockAdjustmentContext";
+import { StockTransferProvider } from "./context/StockTransferContext";
+
 function App() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="bg-white p-8 rounded-xl shadow-md">
-        <h1 className="text-3xl font-semibold text-red-700">
-          Garment Material Stock Management System
-        </h1>
-
-        <div className="flex items-center gap-2 mt-4">
-          <span className="material-symbols-outlined">
-            inventory_2
-          </span>
-
-          <p className="text-gray-600">
-            System setup successful
-          </p>
-        </div>
-      </div>
-    </div>
-  )
+    <UserProvider>
+      <InventoryProvider>
+        <WarehouseStockProvider>
+          <TransactionProvider>
+            <MaterialRequestProvider>
+              <StockAdjustmentProvider>
+                <StockTransferProvider>
+                  <AppRoutes />
+                </StockTransferProvider>
+              </StockAdjustmentProvider>
+            </MaterialRequestProvider>
+          </TransactionProvider>
+        </WarehouseStockProvider>
+      </InventoryProvider>
+    </UserProvider>
+  );
 }
 
-export default App
+export default App;
