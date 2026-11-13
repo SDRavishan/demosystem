@@ -62,6 +62,7 @@ function validDate(value) {
     .map(Number);
 
   const result = new Date(0);
+
   result.setFullYear(year, month - 1, day);
 
   return (
@@ -95,7 +96,7 @@ function Badge({ status }) {
   );
 }
 
-// SHARED POPUP
+// Shared popup
 function Modal({
   title,
   subtitle,
@@ -106,8 +107,7 @@ function Modal({
 
   useEffect(() => {
     const opener = document.activeElement;
-    const overflow =
-      document.body.style.overflow;
+    const overflow = document.body.style.overflow;
 
     document.body.style.overflow = "hidden";
 
@@ -117,8 +117,7 @@ function Modal({
     )?.focus();
 
     return () => {
-      document.body.style.overflow =
-        overflow;
+      document.body.style.overflow = overflow;
 
       if (
         opener instanceof HTMLElement &&
@@ -129,13 +128,16 @@ function Modal({
     };
   }, []);
 
-  const keys = (event) => {
+  function keys(event) {
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
+      return;
     }
 
-    if (event.key !== "Tab") return;
+    if (event.key !== "Tab") {
+      return;
+    }
 
     const items = [
       ...dialog.current.querySelectorAll(
@@ -145,8 +147,7 @@ function Modal({
           "textarea:not(:disabled)"
       ),
     ].filter(
-      (item) =>
-        item.getClientRects().length
+      (item) => item.getClientRects().length
     );
 
     const first = items[0];
@@ -165,16 +166,13 @@ function Modal({
       event.preventDefault();
       first?.focus();
     }
-  };
+  }
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#082332]/45 p-4 sm:p-6"
       onClick={(event) => {
-        if (
-          event.target ===
-          event.currentTarget
-        ) {
+        if (event.target === event.currentTarget) {
           onClose();
         }
       }}
@@ -245,7 +243,7 @@ function Detail({ label, children }) {
   );
 }
 
-// SEND TRANSFER POPUP
+// Send transfer popup
 function NewTransfer({
   location,
   destinations,
@@ -261,11 +259,10 @@ function NewTransfer({
     reason: "",
   });
 
-  const [snapshot, setSnapshot] =
-    useState(null);
-
+  const [snapshot, setSnapshot] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+
   const submitting = useRef(false);
 
   const quantity = Number(form.quantity);
@@ -288,11 +285,13 @@ function NewTransfer({
     !insufficient &&
     remaining < snapshot.minimumStockLevel;
 
-  const close = () => {
-    if (!submitting.current) onClose();
-  };
+  function close() {
+    if (!submitting.current) {
+      onClose();
+    }
+  }
 
-  const change = (event) => {
+  function change(event) {
     const { name, value } = event.target;
 
     setForm((old) => ({
@@ -319,19 +318,20 @@ function NewTransfer({
         }
       }
     }
-  };
+  }
 
-  const submit = (event) => {
+  function submit(event) {
     event.preventDefault();
 
-    if (submitting.current) return;
+    if (submitting.current) {
+      return;
+    }
 
     const next = {};
 
     if (
       !destinations.some(
-        (item) =>
-          item.code === form.toLocationCode
+        (item) => item.code === form.toLocationCode
       )
     ) {
       next.toLocationCode =
@@ -354,21 +354,19 @@ function NewTransfer({
     if (!form.reason.trim()) {
       next.reason =
         "Please enter a transfer reason.";
-    } else if (
-      form.reason.trim().length > 500
-    ) {
+    } else if (form.reason.trim().length > 500) {
       next.reason =
         "Reason cannot exceed 500 characters.";
     }
 
     setErrors(next);
 
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) {
+      return;
+    }
 
     try {
-      const fresh = getSnapshot(
-        form.materialCode
-      );
+      const fresh = getSnapshot(form.materialCode);
 
       if (
         fresh.quantity !== snapshot.quantity ||
@@ -388,6 +386,7 @@ function NewTransfer({
 
       submitting.current = true;
       setSaving(true);
+
       onSubmit(form);
     } catch (err) {
       setErrors({
@@ -399,7 +398,7 @@ function NewTransfer({
       submitting.current = false;
       setSaving(false);
     }
-  };
+  }
 
   const errorFor = (field) =>
     errors[field] && (
@@ -444,9 +443,7 @@ function NewTransfer({
               className={labelClass}
             >
               To Location{" "}
-              <span className="text-red-600">
-                *
-              </span>
+              <span className="text-red-600">*</span>
             </label>
 
             <select
@@ -462,10 +459,7 @@ function NewTransfer({
               </option>
 
               {destinations.map((item) => (
-                <option
-                  key={item.code}
-                  value={item.code}
-                >
+                <option key={item.code} value={item.code}>
                   {item.code} - {item.name}
                 </option>
               ))}
@@ -480,9 +474,7 @@ function NewTransfer({
               className={labelClass}
             >
               Material{" "}
-              <span className="text-red-600">
-                *
-              </span>
+              <span className="text-red-600">*</span>
             </label>
 
             <select
@@ -498,10 +490,7 @@ function NewTransfer({
               </option>
 
               {materials.map((item) => (
-                <option
-                  key={item.code}
-                  value={item.code}
-                >
+                <option key={item.code} value={item.code}>
                   {item.code} - {item.name}
                 </option>
               ))}
@@ -511,8 +500,8 @@ function NewTransfer({
 
             {!materials.length && (
               <p className="mt-2 text-[12px] text-amber-700">
-                No active materials with
-                available stock at your location.
+                No active materials with available stock
+                at your location.
               </p>
             )}
           </div>
@@ -531,9 +520,7 @@ function NewTransfer({
               className={readonlyClass}
               value={
                 snapshot
-                  ? `${number(
-                      snapshot.quantity
-                    )} ${snapshot.unit}`
+                  ? `${number(snapshot.quantity)} ${snapshot.unit}`
                   : "-"
               }
             />
@@ -545,9 +532,7 @@ function NewTransfer({
               className={labelClass}
             >
               Transfer Quantity{" "}
-              <span className="text-red-600">
-                *
-              </span>
+              <span className="text-red-600">*</span>
             </label>
 
             <input
@@ -600,13 +585,11 @@ function NewTransfer({
 
           {lowStock && (
             <p className="rounded-lg bg-amber-50 p-3 text-[12px] text-amber-800 sm:col-span-2">
-              Remaining stock will be below the
-              minimum level of{" "}
-              {number(
-                snapshot.minimumStockLevel
-              )}{" "}
-              {snapshot.unit}. You can still
-              send this transfer.
+              Remaining stock will be below the minimum
+              level of{" "}
+              {number(snapshot.minimumStockLevel)}{" "}
+              {snapshot.unit}. You can still send this
+              transfer.
             </p>
           )}
 
@@ -616,9 +599,7 @@ function NewTransfer({
               className={labelClass}
             >
               Reason{" "}
-              <span className="text-red-600">
-                *
-              </span>
+              <span className="text-red-600">*</span>
             </label>
 
             <textarea
@@ -642,13 +623,11 @@ function NewTransfer({
         </fieldset>
 
         <p className="mt-4 flex items-start gap-2 rounded-lg bg-blue-50 p-3 text-[12px] text-blue-700">
-          <Icon className="text-[18px]">
-            info
-          </Icon>
+          <Icon className="text-[18px]">info</Icon>
 
-          Sending deducts stock from your
-          location. Destination stock updates
-          after receipt confirmation.
+          Sending deducts stock from your location.
+          Destination stock updates after receipt
+          confirmation.
         </p>
 
         {errors.general && (
@@ -679,13 +658,9 @@ function NewTransfer({
             }
             className="flex h-[44px] items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-6 text-[13px] font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Icon className="text-[20px]">
-              send
-            </Icon>
+            <Icon className="text-[20px]">send</Icon>
 
-            {saving
-              ? "Sending..."
-              : "Send Transfer"}
+            {saving ? "Sending..." : "Send Transfer"}
           </button>
         </div>
       </form>
@@ -693,7 +668,7 @@ function NewTransfer({
   );
 }
 
-// VIEW / RECEIVE POPUP
+// View / receive popup
 function TransferDetails({
   transfer,
   locationCode,
@@ -718,15 +693,14 @@ function TransferDetails({
       transfer.status
     );
 
-  const close = () => {
-    if (!submitting.current) onClose();
-  };
+  function close() {
+    if (!submitting.current) {
+      onClose();
+    }
+  }
 
-  const act = (action) => {
-    if (
-      submitting.current ||
-      !awaiting
-    ) {
+  function act(action) {
+    if (submitting.current || !awaiting) {
       return;
     }
 
@@ -734,10 +708,7 @@ function TransferDetails({
 
     if (
       action === "ISSUE" &&
-      (
-        !issue.trim() ||
-        issue.trim().length > 500
-      )
+      (!issue.trim() || issue.trim().length > 500)
     ) {
       setError(
         "Enter issue details between 1 and 500 characters."
@@ -747,10 +718,7 @@ function TransferDetails({
       return;
     }
 
-    if (
-      action === "RECEIVE" &&
-      !checked
-    ) {
+    if (action === "RECEIVE" && !checked) {
       setError(
         "Confirm that the full quantity has arrived and been checked."
       );
@@ -762,15 +730,9 @@ function TransferDetails({
 
     try {
       if (action === "RECEIVE") {
-        onReceive(
-          transfer.id,
-          checked
-        );
+        onReceive(transfer.id, checked);
       } else {
-        onReport(
-          transfer.id,
-          issue
-        );
+        onReport(transfer.id, issue);
       }
     } catch (err) {
       setError(
@@ -781,7 +743,7 @@ function TransferDetails({
       submitting.current = false;
       setSaving(false);
     }
-  };
+  }
 
   return (
     <Modal
@@ -806,8 +768,7 @@ function TransferDetails({
         </Detail>
 
         <Detail label="Sent By">
-          {transfer.sentByName ||
-            transfer.sentBy}
+          {transfer.sentByName || transfer.sentBy}
         </Detail>
 
         <Detail label="Sent On">
@@ -820,8 +781,7 @@ function TransferDetails({
         </Detail>
 
         <Detail label="Quantity Sent">
-          {number(transfer.quantity)}{" "}
-          {transfer.unit}
+          {number(transfer.quantity)} {transfer.unit}
         </Detail>
       </div>
 
@@ -889,16 +849,14 @@ function TransferDetails({
         </p>
       )}
 
-      {!incoming &&
-        transfer.status !== "RECEIVED" && (
-          <p className="mt-4 rounded-lg bg-blue-50 p-3 text-[12px] text-blue-700">
-            Stock has left your location.
-            Awaiting destination confirmation.
-            Contact the receiving manager if
-            an issue is reported; stock is not
-            automatically returned.
-          </p>
-        )}
+      {!incoming && transfer.status !== "RECEIVED" && (
+        <p className="mt-4 rounded-lg bg-blue-50 p-3 text-[12px] text-blue-700">
+          Stock has left your location. Awaiting destination
+          confirmation. Contact the receiving manager if an
+          issue is reported; stock is not automatically
+          returned.
+        </p>
+      )}
 
       {awaiting && (
         <>
@@ -908,8 +866,8 @@ function TransferDetails({
                 htmlFor="transfer-issue"
                 className={labelClass}
               >
-                Issue Details
-                (required when reporting an issue)
+                Issue Details (required when reporting an
+                issue)
               </label>
 
               <textarea
@@ -935,12 +893,10 @@ function TransferDetails({
 
           <p className="mt-4 rounded-lg bg-blue-50 p-3 text-[12px] leading-6 text-blue-700">
             Confirm receipt only after all{" "}
-            {number(transfer.quantity)}{" "}
-            {transfer.unit} has arrived and
-            been checked. Confirmation adds
-            this quantity to your location
-            stock. If an issue was reported,
-            resolve it fully before confirming.
+            {number(transfer.quantity)} {transfer.unit} has
+            arrived and been checked. Confirmation adds this
+            quantity to your location stock. If an issue was
+            reported, resolve it fully before confirming.
           </p>
 
           <label className="mt-4 flex cursor-pointer items-start gap-3 text-[13px] text-[var(--dark)]">
@@ -949,18 +905,15 @@ function TransferDetails({
               checked={checked}
               disabled={saving}
               onChange={(event) => {
-                setChecked(
-                  event.target.checked
-                );
+                setChecked(event.target.checked);
                 setError("");
               }}
               className="mt-1 h-4 w-4 accent-green-600"
             />
 
             <span>
-              I have received and checked the
-              full {number(transfer.quantity)}{" "}
-              {transfer.unit}.
+              I have received and checked the full{" "}
+              {number(transfer.quantity)} {transfer.unit}.
             </span>
           </label>
         </>
@@ -1004,13 +957,9 @@ function TransferDetails({
               onClick={() => act("RECEIVE")}
               className="flex h-[44px] items-center justify-center gap-2 rounded-lg bg-[#16A34A] px-5 text-[13px] font-semibold text-white hover:bg-[#15803D] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Icon className="text-[20px]">
-                check
-              </Icon>
+              <Icon className="text-[20px]">check</Icon>
 
-              {saving
-                ? "Saving..."
-                : "Confirm Receipt"}
+              {saving ? "Saving..." : "Confirm Receipt"}
             </button>
           </div>
         )}
@@ -1019,7 +968,7 @@ function TransferDetails({
   );
 }
 
-// MAIN PAGE
+// Main page
 export default function StockTransfer() {
   const { loggedUser } = useUsers();
   const { locations, materials } = useInventory();
@@ -1043,8 +992,7 @@ export default function StockTransfer() {
   const [success, setSuccess] = useState("");
 
   const location = (locations ?? []).find(
-    (item) =>
-      item.code === loggedUser?.assignedLocation
+    (item) => item.code === loggedUser?.assignedLocation
   );
 
   const allowed =
@@ -1058,7 +1006,9 @@ export default function StockTransfer() {
   );
 
   const materialOptions = useMemo(() => {
-    if (!allowed) return [];
+    if (!allowed) {
+      return [];
+    }
 
     return (materials ?? [])
       .map((item) => ({
@@ -1071,9 +1021,7 @@ export default function StockTransfer() {
         active:
           item.isActive !== false &&
           !["inactive", "disabled"].includes(
-            String(
-              item.status ?? ""
-            ).toLowerCase()
+            String(item.status ?? "").toLowerCase()
           ),
       }))
       .filter(
@@ -1089,15 +1037,8 @@ export default function StockTransfer() {
               Number(stock.quantity) > 0
           )
       )
-      .sort((a, b) =>
-        a.name.localeCompare(b.name)
-      );
-  }, [
-    allowed,
-    materials,
-    warehouseStock,
-    loggedUser?.assignedLocation,
-  ]);
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [allowed, materials, warehouseStock, loggedUser]);
 
   const related = useMemo(
     () =>
@@ -1110,11 +1051,7 @@ export default function StockTransfer() {
                 loggedUser.assignedLocation
           )
         : [],
-    [
-      allowed,
-      stockTransfers,
-      loggedUser?.assignedLocation,
-    ]
+    [allowed, stockTransfers, loggedUser]
   );
 
   const tabTransfers = useMemo(
@@ -1122,10 +1059,8 @@ export default function StockTransfer() {
       related
         .filter((transfer) =>
           incoming
-            ? transfer.toLocationCode ===
-              location?.code
-            : transfer.fromLocationCode ===
-              location?.code
+            ? transfer.toLocationCode === location?.code
+            : transfer.fromLocationCode === location?.code
         )
         .sort(
           (a, b) =>
@@ -1136,9 +1071,7 @@ export default function StockTransfer() {
   );
 
   const rows = useMemo(() => {
-    const query = applied.search
-      .trim()
-      .toLowerCase();
+    const query = applied.search.trim().toLowerCase();
 
     return tabTransfers.filter((transfer) => {
       const matchesSearch =
@@ -1152,18 +1085,12 @@ export default function StockTransfer() {
 
       return (
         matchesSearch &&
-        (
-          applied.status === "ALL" ||
-          transfer.status === applied.status
-        ) &&
-        (
-          !applied.fromDate ||
-          transfer.sentDate >= applied.fromDate
-        ) &&
-        (
-          !applied.toDate ||
-          transfer.sentDate <= applied.toDate
-        )
+        (applied.status === "ALL" ||
+          transfer.status === applied.status) &&
+        (!applied.fromDate ||
+          transfer.sentDate >= applied.fromDate) &&
+        (!applied.toDate ||
+          transfer.sentDate <= applied.toDate)
       );
     });
   }, [tabTransfers, applied]);
@@ -1172,13 +1099,13 @@ export default function StockTransfer() {
     (transfer) => transfer.id === viewId
   );
 
-  const reset = () => {
+  function reset() {
     setFilters({ ...EMPTY });
     setApplied({ ...EMPTY });
     setFilterError("");
-  };
+  }
 
-  const change = (event) => {
+  function change(event) {
     const { name, value } = event.target;
 
     setFilters((old) => ({
@@ -1187,24 +1114,16 @@ export default function StockTransfer() {
     }));
 
     setFilterError("");
-  };
+  }
 
-  const search = (event) => {
+  function search(event) {
     event.preventDefault();
 
     if (
-      (
-        filters.fromDate &&
-        !validDate(filters.fromDate)
-      ) ||
-      (
-        filters.toDate &&
-        !validDate(filters.toDate)
-      )
+      (filters.fromDate && !validDate(filters.fromDate)) ||
+      (filters.toDate && !validDate(filters.toDate))
     ) {
-      setFilterError(
-        "Select valid sent dates."
-      );
+      setFilterError("Select valid sent dates.");
       return;
     }
 
@@ -1221,9 +1140,9 @@ export default function StockTransfer() {
 
     setFilterError("");
     setApplied({ ...filters });
-  };
+  }
 
-  const send = (form) => {
+  function send(form) {
     const transfer = sendStockTransfer(form);
 
     setNewOpen(false);
@@ -1233,13 +1152,10 @@ export default function StockTransfer() {
     setSuccess(
       `${transfer.id} sent. Source stock deducted; awaiting destination receipt.`
     );
-  };
+  }
 
-  const receive = (id, checked) => {
-    const transfer = confirmStockTransfer(
-      id,
-      checked
-    );
+  function receive(id, checked) {
+    const transfer = confirmStockTransfer(id, checked);
 
     setViewId(null);
     reset();
@@ -1247,13 +1163,10 @@ export default function StockTransfer() {
     setSuccess(
       `${transfer.id} received. Your location stock and transfer history have been updated.`
     );
-  };
+  }
 
-  const report = (id, reason) => {
-    const transfer = reportStockTransferIssue(
-      id,
-      reason
-    );
+  function report(id, reason) {
+    const transfer = reportStockTransferIssue(id, reason);
 
     setViewId(null);
     reset();
@@ -1261,7 +1174,7 @@ export default function StockTransfer() {
     setSuccess(
       `Issue reported for ${transfer.id}. The sending manager can view it. Stock has not changed.`
     );
-  };
+  }
 
   if (!allowed) {
     return (
@@ -1274,9 +1187,8 @@ export default function StockTransfer() {
           </h1>
 
           <p className="mt-2 text-[14px] text-[var(--secondary)]">
-            Sign in as a Store Manager with a
-            valid assigned location to manage
-            transfers.
+            Sign in as a Store Manager with a valid assigned
+            location to manage transfers.
           </p>
         </div>
       </StoreManagerLayout>
@@ -1293,8 +1205,8 @@ export default function StockTransfer() {
             </h1>
 
             <p className="mt-1 text-[14px] text-[var(--secondary)]">
-              Track materials sent to and
-              received from other locations.
+              Track materials sent to and received from
+              other locations.
             </p>
           </div>
 
@@ -1324,16 +1236,13 @@ export default function StockTransfer() {
               }}
               className="flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--primary)] px-5 text-[13px] font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-50"
             >
-              <Icon className="text-[21px]">
-                add
-              </Icon>
-
+              <Icon className="text-[21px]">add</Icon>
               New Stock Transfer
             </button>
           </div>
         </div>
 
-        {/* DIRECTION TABS */}
+        {/* Direction tabs */}
         <div
           className="mt-6 flex flex-wrap gap-2"
           role="group"
@@ -1374,9 +1283,7 @@ export default function StockTransfer() {
               aria-label="Dismiss message"
               onClick={() => setSuccess("")}
             >
-              <Icon className="text-[19px]">
-                close
-              </Icon>
+              <Icon className="text-[19px]">close</Icon>
             </button>
           </div>
         )}
@@ -1390,7 +1297,7 @@ export default function StockTransfer() {
           </p>
         )}
 
-        {/* FILTERS */}
+        {/* Filters */}
         <form
           onSubmit={search}
           className="mt-5 rounded-xl border border-[var(--border)] bg-white p-4 shadow-sm sm:p-5"
@@ -1436,16 +1343,11 @@ export default function StockTransfer() {
                 onChange={change}
                 className={inputClass}
               >
-                <option value="ALL">
-                  All Statuses
-                </option>
+                <option value="ALL">All Statuses</option>
 
                 {Object.entries(LABELS).map(
                   ([value, label]) => (
-                    <option
-                      key={value}
-                      value={value}
-                    >
+                    <option key={value} value={value}>
                       {label}
                     </option>
                   )
@@ -1517,7 +1419,7 @@ export default function StockTransfer() {
           )}
         </form>
 
-        {/* TRANSFER TABLE */}
+        {/* Transfer table */}
         <section className="mt-5 rounded-xl border border-[var(--border)] bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[21px] font-semibold text-[var(--dark)]">
@@ -1531,9 +1433,7 @@ export default function StockTransfer() {
               className="rounded-full bg-[#EAF2FE] px-3 py-1 text-[12px] text-[var(--dark)]"
             >
               {rows.length}{" "}
-              {rows.length === 1
-                ? "Transfer"
-                : "Transfers"}
+              {rows.length === 1 ? "Transfer" : "Transfers"}
             </span>
           </div>
 
@@ -1607,27 +1507,20 @@ export default function StockTransfer() {
                     </td>
 
                     <td className="px-4 py-4">
-                      <Badge
-                        status={transfer.status}
-                      />
+                      <Badge status={transfer.status} />
                     </td>
 
                     <td className="px-4 py-4">
                       <button
                         type="button"
-                        disabled={Boolean(
-                          storageError
-                        )}
+                        disabled={Boolean(storageError)}
                         aria-label={`View ${transfer.id}`}
-                        onClick={() =>
-                          setViewId(transfer.id)
-                        }
+                        onClick={() => setViewId(transfer.id)}
                         className="inline-flex items-center gap-2 rounded-lg border border-blue-200 px-3 py-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50"
                       >
                         <Icon className="text-[18px]">
                           visibility
                         </Icon>
-
                         View
                       </button>
                     </td>

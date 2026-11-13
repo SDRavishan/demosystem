@@ -107,8 +107,7 @@ function StatusBadge({ status }) {
   );
 }
 
-// SHARED POPUP LAYOUT
-
+// Shared popup layout
 function Modal({
   title,
   subtitle,
@@ -119,8 +118,7 @@ function Modal({
 
   useEffect(() => {
     const opener = document.activeElement;
-    const overflow =
-      document.body.style.overflow;
+    const overflow = document.body.style.overflow;
 
     document.body.style.overflow = "hidden";
 
@@ -142,10 +140,11 @@ function Modal({
     };
   }, []);
 
-  const handleKeys = (event) => {
+  function handleKeys(event) {
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
+      return;
     }
 
     if (event.key !== "Tab") {
@@ -179,15 +178,13 @@ function Modal({
       event.preventDefault();
       first?.focus();
     }
-  };
+  }
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#082332]/45 p-4 sm:p-6"
       onClick={(event) => {
-        if (
-          event.target === event.currentTarget
-        ) {
+        if (event.target === event.currentTarget) {
           onClose();
         }
       }}
@@ -244,8 +241,7 @@ function Modal({
   );
 }
 
-// NEW ADJUSTMENT POPUP
-
+// New adjustment popup
 function NewAdjustment({
   location,
   materials,
@@ -253,17 +249,9 @@ function NewAdjustment({
   onSubmit,
   onClose,
 }) {
-  const [materialCode, setMaterialCode] =
-    useState("");
-
-  const [snapshot, setSnapshot] =
-    useState(null);
-
-  const [
-    physicalQuantity,
-    setPhysicalQuantity,
-  ] = useState("");
-
+  const [materialCode, setMaterialCode] = useState("");
+  const [snapshot, setSnapshot] = useState(null);
+  const [physicalQuantity, setPhysicalQuantity] = useState("");
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -282,13 +270,13 @@ function NewAdjustment({
       ? quantity - snapshot.quantity
       : null;
 
-  const close = () => {
+  function close() {
     if (!submitting.current) {
       onClose();
     }
-  };
+  }
 
-  const chooseMaterial = (event) => {
+  function chooseMaterial(event) {
     const code = event.target.value;
 
     setMaterialCode(code);
@@ -307,9 +295,9 @@ function NewAdjustment({
         material: error.message,
       });
     }
-  };
+  }
 
-  const submit = (event) => {
+  function submit(event) {
     event.preventDefault();
 
     if (submitting.current) {
@@ -319,8 +307,7 @@ function NewAdjustment({
     const next = {};
 
     if (!snapshot) {
-      next.material =
-        "Please select a valid material.";
+      next.material = "Please select a valid material.";
     }
 
     if (!validQuantity) {
@@ -354,8 +341,7 @@ function NewAdjustment({
         physicalQuantity,
         reason,
         systemQuantity: snapshot.quantity,
-        movementSignature:
-          snapshot.movementSignature,
+        movementSignature: snapshot.movementSignature,
       });
     } catch (error) {
       setErrors({
@@ -367,7 +353,7 @@ function NewAdjustment({
       submitting.current = false;
       setSaving(false);
     }
-  };
+  }
 
   const errorFor = (field) =>
     errors[field] && (
@@ -390,16 +376,14 @@ function NewAdjustment({
           disabled={saving}
           className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2"
         >
-          {/* MATERIAL */}
+          {/* Material */}
           <div>
             <label
               htmlFor="adjustment-material"
               className={labelClass}
             >
               Material{" "}
-              <span className="text-red-600">
-                *
-              </span>
+              <span className="text-red-600">*</span>
             </label>
 
             <select
@@ -408,21 +392,16 @@ function NewAdjustment({
               onChange={chooseMaterial}
               className={inputClass}
               required
-              aria-invalid={Boolean(
-                errors.material
-              )}
+              aria-invalid={Boolean(errors.material)}
             >
-              <option value="">
-                Select Material
-              </option>
+              <option value="">Select Material</option>
 
               {materials.map((material) => (
                 <option
                   key={material.code}
                   value={material.code}
                 >
-                  {material.code} -{" "}
-                  {material.name}
+                  {material.code} - {material.name}
                 </option>
               ))}
             </select>
@@ -431,13 +410,13 @@ function NewAdjustment({
 
             {!materials.length && (
               <p className="mt-2 text-[12px] text-amber-700">
-                No active material stock records
-                exist at your location.
+                No active material stock records exist at
+                your location.
               </p>
             )}
           </div>
 
-          {/* LOCATION */}
+          {/* Location */}
           <div>
             <label
               htmlFor="adjustment-location"
@@ -458,7 +437,7 @@ function NewAdjustment({
             </p>
           </div>
 
-          {/* QUANTITIES */}
+          {/* Quantities */}
           <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-[1fr_1fr_100px]">
             <div>
               <label
@@ -474,9 +453,7 @@ function NewAdjustment({
                 readOnly
                 value={
                   snapshot
-                    ? formatNumber(
-                        snapshot.quantity
-                      )
+                    ? formatNumber(snapshot.quantity)
                     : "-"
                 }
               />
@@ -488,9 +465,7 @@ function NewAdjustment({
                 className={labelClass}
               >
                 Physical Quantity{" "}
-                <span className="text-red-600">
-                  *
-                </span>
+                <span className="text-red-600">*</span>
               </label>
 
               <input
@@ -502,9 +477,7 @@ function NewAdjustment({
                 placeholder="Enter actual quantity"
                 value={physicalQuantity}
                 onChange={(event) => {
-                  setPhysicalQuantity(
-                    event.target.value
-                  );
+                  setPhysicalQuantity(event.target.value);
 
                   setErrors((old) => ({
                     ...old,
@@ -513,9 +486,7 @@ function NewAdjustment({
                   }));
                 }}
                 required
-                aria-invalid={Boolean(
-                  errors.quantity
-                )}
+                aria-invalid={Boolean(errors.quantity)}
               />
 
               {errorFor("quantity")}
@@ -538,7 +509,7 @@ function NewAdjustment({
             </div>
           </div>
 
-          {/* DIFFERENCE PREVIEW */}
+          {/* Difference preview */}
           {difference !== null && (
             <div
               className={`rounded-lg border p-4 sm:col-span-2 ${
@@ -563,8 +534,7 @@ function NewAdjustment({
                         : "text-[var(--secondary)]"
                   }`}
                 >
-                  {signed(difference)}{" "}
-                  {snapshot.unit}
+                  {signed(difference)} {snapshot.unit}
                 </strong>
 
                 <span className="rounded-full bg-white/80 px-3 py-1 text-[12px] font-medium text-[var(--dark)]">
@@ -580,32 +550,24 @@ function NewAdjustment({
                 {difference === 0
                   ? "System and physical quantities match. No request is needed."
                   : `Stock will ${
-                      difference > 0
-                        ? "increase"
-                        : "decrease"
-                    } from ${formatNumber(
-                      snapshot.quantity
-                    )} ${
+                      difference > 0 ? "increase" : "decrease"
+                    } from ${formatNumber(snapshot.quantity)} ${
                       snapshot.unit
-                    } to ${formatNumber(
-                      quantity
-                    )} ${
+                    } to ${formatNumber(quantity)} ${
                       snapshot.unit
                     } after approval.`}
               </p>
             </div>
           )}
 
-          {/* REASON */}
+          {/* Reason */}
           <div className="sm:col-span-2">
             <label
               htmlFor="adjustment-reason"
               className={labelClass}
             >
               Reason{" "}
-              <span className="text-red-600">
-                *
-              </span>
+              <span className="text-red-600">*</span>
             </label>
 
             <div className="relative">
@@ -625,9 +587,7 @@ function NewAdjustment({
                 }}
                 placeholder="Explain the difference found during your physical stock count..."
                 required
-                aria-invalid={Boolean(
-                  errors.reason
-                )}
+                aria-invalid={Boolean(errors.reason)}
                 className="min-h-[110px] w-full resize-y rounded-lg border border-[var(--border)] p-3 pb-8 text-[13px] text-[var(--dark)] outline-none focus:border-blue-500"
               />
 
@@ -641,13 +601,11 @@ function NewAdjustment({
         </fieldset>
 
         <div className="mt-4 flex items-start gap-2 rounded-lg bg-blue-50 px-4 py-3 text-[12px] text-blue-700">
-          <Icon className="text-[18px]">
-            info
-          </Icon>
+          <Icon className="text-[18px]">info</Icon>
 
           <p>
-            Stock will change only after
-            administrator approval.
+            Stock will change only after administrator
+            approval.
           </p>
         </div>
 
@@ -672,18 +630,12 @@ function NewAdjustment({
 
           <button
             type="submit"
-            disabled={
-              saving || !materials.length
-            }
+            disabled={saving || !materials.length}
             className="flex h-[44px] items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-6 text-[13px] font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Icon className="text-[20px]">
-              send
-            </Icon>
+            <Icon className="text-[20px]">send</Icon>
 
-            {saving
-              ? "Submitting..."
-              : "Submit Request"}
+            {saving ? "Submitting..." : "Submit Request"}
           </button>
         </div>
       </form>
@@ -691,8 +643,7 @@ function NewAdjustment({
   );
 }
 
-// VIEW REQUEST POPUP
-
+// View request popup
 function ViewAdjustment({
   request,
   location,
@@ -700,48 +651,30 @@ function ViewAdjustment({
 }) {
   const fields = [
     ["Request ID", request.id],
-
     [
       "Status",
-      <StatusBadge
-        key="status"
-        status={request.status}
-      />,
+      <StatusBadge key="status" status={request.status} />,
     ],
-
     [
       "Storage Location",
       `${location.code} - ${location.name}`,
     ],
-
-    [
-      "Submitted",
-      formatDate(request.submittedDate),
-    ],
-
+    ["Submitted", formatDate(request.submittedDate)],
     [
       "Material",
       `${request.materialCode} - ${request.materialName}`,
     ],
-
     [
       "Requested By",
-      request.requestedByName ||
-        request.requestedBy,
+      request.requestedByName || request.requestedBy,
     ],
-
     [
       "System Quantity at Submission",
-      `${formatNumber(
-        request.systemQuantity
-      )} ${request.unit}`,
+      `${formatNumber(request.systemQuantity)} ${request.unit}`,
     ],
-
     [
       "Physical Quantity",
-      `${formatNumber(
-        request.physicalQuantity
-      )} ${request.unit}`,
+      `${formatNumber(request.physicalQuantity)} ${request.unit}`,
     ],
   ];
 
@@ -780,8 +713,7 @@ function ViewAdjustment({
               : "text-green-600"
           }`}
         >
-          {signed(request.difference)}{" "}
-          {request.unit}
+          {signed(request.difference)} {request.unit}
         </p>
       </div>
 
@@ -797,8 +729,8 @@ function ViewAdjustment({
 
       {request.status === "PENDING" && (
         <p className="mt-4 rounded-lg bg-amber-50 p-3 text-[13px] text-amber-700">
-          Awaiting administrator approval.
-          This request has not changed stock.
+          Awaiting administrator approval. This request
+          has not changed stock.
         </p>
       )}
 
@@ -819,9 +751,7 @@ function ViewAdjustment({
 
           {request.rejectionReason && (
             <p className="mt-2 whitespace-pre-wrap break-words">
-              <strong>
-                Rejection reason:
-              </strong>{" "}
+              <strong>Rejection reason:</strong>{" "}
               {request.rejectionReason}
             </p>
           )}
@@ -841,16 +771,11 @@ function ViewAdjustment({
   );
 }
 
-// MAIN PAGE
-
+// Main page
 export default function StockAdjustment() {
   const { loggedUser } = useUsers();
-
-  const { locations, materials } =
-    useInventory();
-
-  const { warehouseStock } =
-    useWarehouseStock();
+  const { locations, materials } = useInventory();
+  const { warehouseStock } = useWarehouseStock();
 
   const {
     adjustmentRequests,
@@ -867,27 +792,21 @@ export default function StockAdjustment() {
     ...EMPTY_FILTERS,
   });
 
-  const [filterError, setFilterError] =
-    useState("");
-
-  const [newOpen, setNewOpen] =
-    useState(false);
-
+  const [filterError, setFilterError] = useState("");
+  const [newOpen, setNewOpen] = useState(false);
   const [viewId, setViewId] = useState(null);
   const [success, setSuccess] = useState("");
 
   const location = (locations ?? []).find(
-    (item) =>
-      item.code ===
-      loggedUser?.assignedLocation
+    (item) => item.code === loggedUser?.assignedLocation
   );
 
   const allowed =
     loggedUser?.role === "STORE_MANAGER" &&
     Boolean(loggedUser.id && location);
 
-  // Include only active registered materials
-  // with stock records at this manager's location.
+  // Only active registered materials with a stock record
+  // at the manager's assigned location.
   const materialOptions = useMemo(() => {
     if (!allowed) {
       return [];
@@ -896,23 +815,15 @@ export default function StockAdjustment() {
     return (materials ?? [])
       .map((item) => ({
         code: String(
-          item.code ??
-            item.materialCode ??
-            ""
+          item.code ?? item.materialCode ?? ""
         ),
-
         name: String(
-          item.name ??
-            item.materialName ??
-            ""
+          item.name ?? item.materialName ?? ""
         ),
-
         active:
           item.isActive !== false &&
           !["inactive", "disabled"].includes(
-            String(
-              item.status ?? ""
-            ).toLowerCase()
+            String(item.status ?? "").toLowerCase()
           ),
       }))
       .filter(
@@ -927,15 +838,8 @@ export default function StockAdjustment() {
               stock.materialCode === item.code
           )
       )
-      .sort((a, b) =>
-        a.name.localeCompare(b.name)
-      );
-  }, [
-    allowed,
-    loggedUser?.assignedLocation,
-    materials,
-    warehouseStock,
-  ]);
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [allowed, loggedUser, materials, warehouseStock]);
 
   // This Store Manager's own adjustment requests.
   const myRequests = useMemo(() => {
@@ -946,39 +850,25 @@ export default function StockAdjustment() {
     return adjustmentRequests
       .filter(
         (request) =>
-          request.requestedBy ===
-            loggedUser.id &&
+          request.requestedBy === loggedUser.id &&
           request.locationCode ===
             loggedUser.assignedLocation
       )
       .sort(
         (a, b) =>
-          b.createdAt.localeCompare(
-            a.createdAt
-          ) ||
+          b.createdAt.localeCompare(a.createdAt) ||
           b.id.localeCompare(a.id)
       );
-  }, [
-    adjustmentRequests,
-    allowed,
-    loggedUser?.id,
-    loggedUser?.assignedLocation,
-  ]);
+  }, [adjustmentRequests, allowed, loggedUser]);
 
   const rows = useMemo(() => {
-    const query = applied.search
-      .trim()
-      .toLowerCase();
+    const query = applied.search.trim().toLowerCase();
 
     return myRequests.filter((request) => {
       const matchesSearch =
         !query ||
-        request.materialCode
-          .toLowerCase()
-          .includes(query) ||
-        request.materialName
-          .toLowerCase()
-          .includes(query);
+        request.materialCode.toLowerCase().includes(query) ||
+        request.materialName.toLowerCase().includes(query);
 
       const matchesStatus =
         applied.status === "ALL" ||
@@ -986,13 +876,11 @@ export default function StockAdjustment() {
 
       const matchesFrom =
         !applied.fromDate ||
-        request.submittedDate >=
-          applied.fromDate;
+        request.submittedDate >= applied.fromDate;
 
       const matchesTo =
         !applied.toDate ||
-        request.submittedDate <=
-          applied.toDate;
+        request.submittedDate <= applied.toDate;
 
       return (
         matchesSearch &&
@@ -1007,7 +895,7 @@ export default function StockAdjustment() {
     (request) => request.id === viewId
   );
 
-  const changeFilter = (event) => {
+  function changeFilter(event) {
     const { name, value } = event.target;
 
     setFilters((old) => ({
@@ -1016,26 +904,22 @@ export default function StockAdjustment() {
     }));
 
     setFilterError("");
-  };
+  }
 
-  const resetFilters = () => {
+  function resetFilters() {
     setFilters({ ...EMPTY_FILTERS });
     setApplied({ ...EMPTY_FILTERS });
     setFilterError("");
-  };
+  }
 
-  const search = (event) => {
+  function search(event) {
     event.preventDefault();
 
     if (
-      (filters.fromDate &&
-        !validDate(filters.fromDate)) ||
-      (filters.toDate &&
-        !validDate(filters.toDate))
+      (filters.fromDate && !validDate(filters.fromDate)) ||
+      (filters.toDate && !validDate(filters.toDate))
     ) {
-      setFilterError(
-        "Select valid submitted dates."
-      );
+      setFilterError("Select valid submitted dates.");
       return;
     }
 
@@ -1052,11 +936,10 @@ export default function StockAdjustment() {
 
     setFilterError("");
     setApplied({ ...filters });
-  };
+  }
 
-  const submit = (form) => {
-    const request =
-      submitAdjustmentRequest(form);
+  function submit(form) {
+    const request = submitAdjustmentRequest(form);
 
     setNewOpen(false);
     resetFilters();
@@ -1064,23 +947,21 @@ export default function StockAdjustment() {
     setSuccess(
       `${request.id} submitted successfully. Status: Pending. Stock has not changed.`
     );
-  };
+  }
 
   if (!allowed) {
     return (
       <StoreManagerLayout>
         <div className="rounded-xl border border-[var(--border)] bg-white p-6 shadow-sm">
           <h1 className="text-[22px] font-semibold text-[var(--dark)]">
-            {loggedUser?.role !==
-            "STORE_MANAGER"
+            {loggedUser?.role !== "STORE_MANAGER"
               ? "Access Denied"
               : "Storage Location Not Assigned"}
           </h1>
 
           <p className="mt-2 text-[14px] text-[var(--secondary)]">
-            Sign in as a Store Manager with a
-            valid assigned location to request
-            stock adjustments.
+            Sign in as a Store Manager with a valid assigned
+            location to request stock adjustments.
           </p>
         </div>
       </StoreManagerLayout>
@@ -1090,7 +971,7 @@ export default function StockAdjustment() {
   return (
     <StoreManagerLayout>
       <div className="w-full pb-8">
-        {/* PAGE HEADER */}
+        {/* Page header */}
         <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
           <div>
             <h1 className="text-[30px] font-semibold text-[var(--dark)]">
@@ -1098,8 +979,8 @@ export default function StockAdjustment() {
             </h1>
 
             <p className="mt-1 text-[14px] text-[var(--secondary)]">
-              Track stock corrections submitted
-              for administrator approval.
+              Track stock corrections submitted for
+              administrator approval.
             </p>
           </div>
 
@@ -1115,8 +996,7 @@ export default function StockAdjustment() {
                 </p>
 
                 <p className="text-[13px] font-semibold text-[var(--dark)]">
-                  {location.code} -{" "}
-                  {location.name}
+                  {location.code} - {location.name}
                 </p>
               </div>
             </div>
@@ -1130,16 +1010,13 @@ export default function StockAdjustment() {
               }}
               className="flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--primary)] px-5 text-[13px] font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-50"
             >
-              <Icon className="text-[21px]">
-                add
-              </Icon>
-
+              <Icon className="text-[21px]">add</Icon>
               New Stock Adjustment
             </button>
           </div>
         </div>
 
-        {/* SUCCESS */}
+        {/* Success */}
         {success && (
           <div
             role="status"
@@ -1153,9 +1030,7 @@ export default function StockAdjustment() {
               onClick={() => setSuccess("")}
               className="rounded p-1 hover:bg-green-100"
             >
-              <Icon className="text-[18px]">
-                close
-              </Icon>
+              <Icon className="text-[18px]">close</Icon>
             </button>
           </div>
         )}
@@ -1169,7 +1044,7 @@ export default function StockAdjustment() {
           </p>
         )}
 
-        {/* FILTERS */}
+        {/* Filters */}
         <form
           onSubmit={search}
           className="mt-6 rounded-xl border border-[var(--border)] bg-white p-4 shadow-sm sm:p-5"
@@ -1216,10 +1091,7 @@ export default function StockAdjustment() {
                 className={inputClass}
               >
                 {STATUSES.map((status) => (
-                  <option
-                    key={status}
-                    value={status}
-                  >
+                  <option key={status} value={status}>
                     {LABELS[status]}
                   </option>
                 ))}
@@ -1290,7 +1162,7 @@ export default function StockAdjustment() {
           )}
         </form>
 
-        {/* REQUEST TABLE */}
+        {/* Request table */}
         <section className="mt-5 rounded-xl border border-[var(--border)] bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[21px] font-semibold text-[var(--dark)]">
@@ -1302,9 +1174,7 @@ export default function StockAdjustment() {
               className="rounded-full bg-[#EAF2FE] px-3 py-1 text-[12px] font-medium text-[var(--dark)]"
             >
               {rows.length}{" "}
-              {rows.length === 1
-                ? "Request"
-                : "Requests"}
+              {rows.length === 1 ? "Request" : "Requests"}
             </span>
           </div>
 
@@ -1344,9 +1214,7 @@ export default function StockAdjustment() {
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                      {formatDate(
-                        request.submittedDate
-                      )}
+                      {formatDate(request.submittedDate)}
                     </td>
 
                     <td className="px-4 py-4">
@@ -1360,16 +1228,12 @@ export default function StockAdjustment() {
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                      {formatNumber(
-                        request.systemQuantity
-                      )}{" "}
+                      {formatNumber(request.systemQuantity)}{" "}
                       {request.unit}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                      {formatNumber(
-                        request.physicalQuantity
-                      )}{" "}
+                      {formatNumber(request.physicalQuantity)}{" "}
                       {request.unit}
                     </td>
 
@@ -1380,31 +1244,24 @@ export default function StockAdjustment() {
                           : "text-green-600"
                       }`}
                     >
-                      {signed(
-                        request.difference
-                      )}{" "}
+                      {signed(request.difference)}{" "}
                       {request.unit}
                     </td>
 
                     <td className="px-4 py-4">
-                      <StatusBadge
-                        status={request.status}
-                      />
+                      <StatusBadge status={request.status} />
                     </td>
 
                     <td className="px-4 py-4">
                       <button
                         type="button"
                         aria-label={`View ${request.id}`}
-                        onClick={() =>
-                          setViewId(request.id)
-                        }
+                        onClick={() => setViewId(request.id)}
                         className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
                       >
                         <Icon className="text-[18px]">
                           visibility
                         </Icon>
-
                         View
                       </button>
                     </td>
@@ -1451,7 +1308,7 @@ export default function StockAdjustment() {
         </section>
       </div>
 
-      {/* NEW REQUEST POPUP */}
+      {/* New request popup */}
       {newOpen && (
         <NewAdjustment
           key={`${loggedUser.id}-${location.code}`}
@@ -1463,7 +1320,7 @@ export default function StockAdjustment() {
         />
       )}
 
-      {/* VIEW POPUP */}
+      {/* View popup */}
       {selected && (
         <ViewAdjustment
           key={selected.id}
