@@ -21,6 +21,11 @@ import MaterialRequests from "../pages/store-manager/MaterialRequests";
 import StockAdjustment from "../pages/store-manager/StockAdjustment";
 import AdjustmentRequests from "../pages/admin/AdjustmentRequests";
 import StockTransfer from "../pages/store-manager/StockTransfer";
+import AdminReports from "../pages/admin/AdminReports";
+import StoreReports from "../pages/store-manager/StoreReports";
+import AdminStockAssistant from "../pages/admin/AdminStockAssistant";
+import StoreStockAssistant from "../pages/store-manager/StoreStockAssistant";
+import ProductionStockAssistant from "../pages/production-manager/ProductionStockAssistant";
 
 function AppRoutes() {
   return (
@@ -126,6 +131,32 @@ function AppRoutes() {
   path="/store/stock-transfer"
   element={<StockTransfer />}
 />
+
+<Route
+  path="/admin/reports"
+  element={<AdminReports />}
+/>
+
+<Route
+  path="/store/reports"
+  element={<StoreReports />}
+/>
+
+<Route
+  path="/admin/stock-assistant"
+  element={<AdminStockAssistant />}
+/>
+
+<Route
+  path="/store/stock-assistant"
+  element={<StoreStockAssistant />}
+/>
+
+<Route
+  path="/production/stock-assistant"
+  element={<ProductionStockAssistant />}
+/>
+
       </Routes>
 
     </BrowserRouter>

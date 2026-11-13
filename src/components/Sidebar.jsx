@@ -10,7 +10,7 @@ const menuItems = [
   { name: "Adjustment Requests", path: "/admin/adjustments", icon: "tune" },
   { name: "Transaction History", path: "/admin/history", icon: "history" },
   { name: "Reports", path: "/admin/reports", icon: "description" },
-  { name: "Stock Assistant", path: "/admin/assistant", icon: "support_agent" },
+  { name: "Stock Assistant", path: "/admin/stock-assistant", icon: "support_agent" },
 ];
 
 function Sidebar({ isOpen, onClose }) {

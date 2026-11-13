@@ -53,7 +53,7 @@ const menuItems = [
   },
   {
     name: "Stock Assistant",
-    path: "/store/assistant",
+    path: "/store/stock-assistant",
     icon: "support_agent",
   },
 ];
