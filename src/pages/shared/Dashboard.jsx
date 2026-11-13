@@ -1,4 +1,16 @@
 import { useState } from "react";
+
+import { Bar } from "react-chartjs-2";
+
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Tooltip,
+  Legend,
+} from "chart.js";
+
 import StatCard from "../../components/StatCard";
 import StockSummaryTable from "../../components/StockSummaryTable";
 
@@ -6,6 +18,14 @@ import { useInventory } from "../../context/InventoryContext";
 import { useUsers } from "../../context/UserContext";
 import { useWarehouseStock } from "../../context/WarehouseStockContext";
 import { useMaterialRequests } from "../../context/MaterialRequestContext";
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Tooltip,
+  Legend
+);
 
 const STATUS_CLASSES = {
   PENDING: "bg-amber-50 text-amber-700",
@@ -28,7 +48,6 @@ function numberText(value) {
 function dateText(value) {
   if (!value) return "-";
 
-  // Preserve date-only values without UTC conversion.
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-");
     return `${day}/${month}/${year}`;
@@ -51,6 +70,7 @@ function makeStat(title, value, icon, iconBg, iconColor) {
   };
 }
 
+// Chart.js stock overview
 function StockOverviewPanel({
   rows,
   locations,
@@ -62,7 +82,9 @@ function StockOverviewPanel({
 
   const validSelectedLocation =
     selectedLocation === "ALL" ||
-    locations.some((location) => location.code === selectedLocation)
+    locations.some(
+      (location) => location.code === selectedLocation
+    )
       ? selectedLocation
       : "ALL";
 
@@ -73,28 +95,168 @@ function StockOverviewPanel({
   const selectedRows =
     locationCode === "ALL"
       ? rows
-      : rows.filter((row) => row.locationCode === locationCode);
+      : rows.filter(
+          (row) => row.locationCode === locationCode
+        );
 
-  const counts = [
+  const normalCount = selectedRows.filter(
+    (row) => row.status === "NORMAL"
+  ).length;
+
+  const warningCount = selectedRows.filter(
+    (row) => row.status === "WARNING"
+  ).length;
+
+  const lowCount = selectedRows.filter(
+    (row) => row.status === "LOW"
+  ).length;
+
+  const chartData = {
+    labels: [
+      "Normal Stock",
+      "Warning Stock",
+      "Low Stock",
+    ],
+
+    datasets: [
+      {
+        label: "Stock Records",
+
+        data: [
+          normalCount,
+          warningCount,
+          lowCount,
+        ],
+
+        backgroundColor: [
+          "#16A34A",
+          "#F59E0B",
+          "#F20D24",
+        ],
+
+        hoverBackgroundColor: [
+          "#15803D",
+          "#D97706",
+          "#D80B20",
+        ],
+
+        borderRadius: 6,
+        maxBarThickness: 65,
+      },
+    ],
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+
+    plugins: {
+      legend: {
+        display: false,
+      },
+
+      tooltip: {
+        backgroundColor: "#102040",
+        padding: 12,
+
+        titleFont: {
+          family: "Poppins, sans-serif",
+          size: 12,
+        },
+
+        bodyFont: {
+          family: "Poppins, sans-serif",
+          size: 12,
+        },
+
+        callbacks: {
+          label(context) {
+            const count = context.parsed.y;
+
+            return `${count} stock ${
+              count === 1 ? "record" : "records"
+            }`;
+          },
+        },
+      },
+    },
+
+    scales: {
+      x: {
+        grid: {
+          display: false,
+        },
+
+        border: {
+          display: false,
+        },
+
+        ticks: {
+          color: "#5F7399",
+
+          font: {
+            family: "Poppins, sans-serif",
+            size: 11,
+          },
+        },
+      },
+
+      y: {
+        beginAtZero: true,
+        suggestedMax: 5,
+
+        border: {
+          display: false,
+        },
+
+        grid: {
+          color: "#EDF1F7",
+        },
+
+        ticks: {
+          precision: 0,
+          color: "#5F7399",
+
+          font: {
+            family: "Poppins, sans-serif",
+            size: 11,
+          },
+        },
+
+        title: {
+          display: true,
+          text: "Number of Stock Records",
+          color: "#5F7399",
+
+          font: {
+            family: "Poppins, sans-serif",
+            size: 11,
+          },
+        },
+      },
+    },
+  };
+
+  const legendItems = [
     {
-      label: "Normal Stock",
-      value: selectedRows.filter((row) => row.status === "NORMAL").length,
+      label: "Normal",
+      count: normalCount,
       color: "#16A34A",
     },
     {
-      label: "Warning Stock",
-      value: selectedRows.filter((row) => row.status === "WARNING").length,
-      color: "#D97706",
+      label: "Warning",
+      count: warningCount,
+      color: "#F59E0B",
     },
     {
-      label: "Low Stock",
-      value: selectedRows.filter((row) => row.status === "LOW").length,
+      label: "Low",
+      count: lowCount,
       color: "#F20D24",
     },
   ];
 
   return (
-    <section className="rounded-xl bg-white p-5 shadow-sm">
+    <section className="min-w-0 rounded-xl bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[21px] font-semibold text-[var(--dark)]">
@@ -113,12 +275,17 @@ function StockOverviewPanel({
             onChange={(event) =>
               setSelectedLocation(event.target.value)
             }
-            className="h-10 max-w-full rounded-lg border border-[var(--border)] bg-white px-3 text-[12px] text-[var(--dark)] outline-none"
+            className="h-10 max-w-full rounded-lg border border-[var(--border)] bg-white px-3 text-[12px] text-[var(--dark)] outline-none focus:border-[#2563EB]"
           >
-            <option value="ALL">All Locations</option>
+            <option value="ALL">
+              All Locations
+            </option>
 
             {locations.map((location) => (
-              <option key={location.code} value={location.code}>
+              <option
+                key={location.code}
+                value={location.code}
+              >
                 {location.code} - {location.name}
               </option>
             ))}
@@ -131,58 +298,56 @@ function StockOverviewPanel({
       </div>
 
       {error ? (
-        <p className="mt-8 text-[13px] text-red-600">
-          Stock data could not be loaded.
-        </p>
+        <div className="flex min-h-[280px] items-center justify-center">
+          <p className="text-[13px] text-red-600">
+            Stock data could not be loaded.
+          </p>
+        </div>
       ) : selectedRows.length === 0 ? (
-        <div className="flex min-h-[240px] items-center justify-center">
-          <p className="text-[13px] text-[var(--secondary)]">
+        <div className="flex min-h-[280px] items-center justify-center">
+          <p className="text-center text-[13px] text-[var(--secondary)]">
             No stock records found for this location.
           </p>
         </div>
       ) : (
-        <div className="mt-7 space-y-6 pb-4">
-          {counts.map((item) => {
-            const percentage =
-              (item.value / selectedRows.length) * 100;
+        <>
+          <div className="relative mt-5 h-[280px] w-full">
+            <Bar
+              data={chartData}
+              options={chartOptions}
+              role="img"
+              aria-label={`Stock status: ${normalCount} normal, ${warningCount} warning, ${lowCount} low.`}
+            />
+          </div>
 
-            return (
-              <div key={item.label}>
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <span className="text-[13px] text-[var(--dark)]">
-                    {item.label}
-                  </span>
+          <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2">
+            {legendItems.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center gap-2 text-[12px] text-[var(--secondary)]"
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{
+                    backgroundColor: item.color,
+                  }}
+                />
 
-                  <span className="text-[13px] font-semibold text-[var(--dark)]">
-                    {item.value}
-                  </span>
-                </div>
-
-                <div
-                  role="progressbar"
-                  aria-label={item.label}
-                  aria-valuemin={0}
-                  aria-valuemax={selectedRows.length}
-                  aria-valuenow={item.value}
-                  className="h-3 overflow-hidden rounded-full bg-[#EEF2F7]"
-                >
-                  <div
-                    className="h-full rounded-full transition-[width] duration-300"
-                    style={{
-                      width: `${percentage}%`,
-                      backgroundColor: item.color,
-                    }}
-                  />
-                </div>
+                <span>
+                  {item.label}:{" "}
+                  <strong className="font-semibold text-[var(--dark)]">
+                    {item.count}
+                  </strong>
+                </span>
               </div>
-            );
-          })}
+            ))}
+          </div>
 
-          <p className="border-t border-[var(--border)] pt-4 text-[12px] text-[var(--secondary)]">
-            {selectedRows.length} stock records. Counts represent
-            material-location records, not total quantities.
+          <p className="mt-4 border-t border-[var(--border)] pt-3 text-[12px] text-[var(--secondary)]">
+            {selectedRows.length} stock records. Each record
+            represents one material at one location.
           </p>
-        </div>
+        </>
       )}
     </section>
   );
@@ -190,7 +355,7 @@ function StockOverviewPanel({
 
 function LowStockPanel({ rows, error }) {
   return (
-    <section className="rounded-xl bg-white p-5 shadow-sm">
+    <section className="min-w-0 rounded-xl bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[21px] font-semibold text-[var(--dark)]">
           Low Stock Materials
@@ -206,19 +371,20 @@ function LowStockPanel({ rows, error }) {
           Stock data could not be loaded.
         </p>
       ) : rows.length === 0 ? (
-        <div className="flex min-h-[240px] items-center justify-center">
+        <div className="flex min-h-[280px] items-center justify-center">
           <div className="text-center">
             <p className="text-[14px] font-medium text-[var(--dark)]">
               No low stock items
             </p>
 
             <p className="mt-2 text-[12px] text-[var(--secondary)]">
-              No recorded stock balances are below their minimum levels.
+              No recorded stock balances are below their
+              minimum levels.
             </p>
           </div>
         </div>
       ) : (
-        <div className="mt-3 max-h-[300px] overflow-y-auto pr-2">
+        <div className="mt-3 max-h-[320px] overflow-y-auto pr-2">
           {rows.map((item) => (
             <div
               key={`${item.locationCode}-${item.materialCode}`}
@@ -383,10 +549,7 @@ function DashboardContent({ Layout, role, user }) {
     (isAdmin || isStore || isProduction) &&
     (isAdmin || Boolean(location));
 
-  /*
-    Values are derived directly from Context on each render.
-    No dummy dashboard arrays or separate dashboard state.
-  */
+  // Calculate dashboard values from the current Context data.
   const stockRows = (warehouseStock ?? [])
     .filter(
       (stock) =>
@@ -405,7 +568,6 @@ function DashboardContent({ Layout, role, user }) {
 
       const quantity = Number(stock.quantity ?? 0);
 
-      // Use the same master minimum as the Current Stock screen.
       const minimum = Number(
         material?.minimumStockLevel ??
           material?.minStockLevel ??
@@ -416,7 +578,8 @@ function DashboardContent({ Layout, role, user }) {
 
       return {
         locationCode: stock.locationCode,
-        locationName: stockLocation?.name ?? stock.locationCode,
+        locationName:
+          stockLocation?.name ?? stock.locationCode,
         materialCode: stock.materialCode,
         materialName:
           material?.name ??
@@ -447,19 +610,21 @@ function DashboardContent({ Layout, role, user }) {
         )
     );
 
-  // Count distinct materials with recorded stock at this location.
-  // Zero-balance stock records are included.
+  // Include zero-balance stock records.
   const locationMaterialCount = new Set(
     stockRows.map((stock) => stock.materialCode)
   ).size;
 
   const scopedRequests = (requests ?? []).filter((request) => {
-    if (isAdmin) return true;
+    if (isAdmin) {
+      return true;
+    }
 
     if (request.locationCode !== assignedLocation) {
       return false;
     }
 
+    // Production Managers only see their own requests.
     return !isProduction || request.requestedBy === user?.id;
   });
 
@@ -513,8 +678,11 @@ function DashboardContent({ Layout, role, user }) {
     };
   });
 
-  const stockValue = (value) => (storageError ? "-" : value);
-  const requestValue = (value) => (requestLoadError ? "-" : value);
+  const stockValue = (value) =>
+    storageError ? "-" : value;
+
+  const requestValue = (value) =>
+    requestLoadError ? "-" : value;
 
   let stats;
 
@@ -672,6 +840,7 @@ function DashboardContent({ Layout, role, user }) {
           </p>
         )}
 
+        {/* Stat cards */}
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat) => (
             <StatCard
@@ -685,7 +854,8 @@ function DashboardContent({ Layout, role, user }) {
           ))}
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[2fr_1.2fr]">
+        {/* Chart and low stock list */}
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)]">
           <StockOverviewPanel
             rows={stockRows}
             locations={locations ?? []}
@@ -700,6 +870,7 @@ function DashboardContent({ Layout, role, user }) {
           />
         </div>
 
+        {/* Role-specific bottom section */}
         {isProduction ? (
           <RecentRequests
             requests={recentRequests}
