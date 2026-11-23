@@ -6,10 +6,15 @@ import { randomUUID } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import { authRoutes } from "./auth-routes.js";
 import { userRoutes } from "./user-routes.js";
+import { locationRoutes } from "./location-routes.js";
 import { ApiError, errorHandler } from "./errors.js";
 import { createAuthentication, requireTrustedOrigin } from "./security.js";
 
-export function createApp(db, config) {
+export function createApp(
+  db,
+  config,
+  { verifyLocationCanDeactivate = null } = {},
+) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxyHops || false);
@@ -69,14 +74,16 @@ export function createApp(db, config) {
   });
   app.use("/api/auth", authRoutes(db, config, security));
   app.use("/api/users", userRoutes(db, security));
+  app.use(
+    "/api/locations",
+    locationRoutes(db, security, { verifyLocationCanDeactivate }),
+  );
   app.use((req, res) =>
-    res
-      .status(404)
-      .json({
-        success: false,
-        code: "NOT_FOUND",
-        message: "API endpoint not found.",
-      }),
+    res.status(404).json({
+      success: false,
+      code: "NOT_FOUND",
+      message: "API endpoint not found.",
+    }),
   );
   app.use(errorHandler);
   return app;

@@ -100,6 +100,7 @@ export function UserProvider({ children }) {
       .then(([people, places]) => {
         if (
           !signal?.aborted &&
+          serial === usersRequest.current &&
           started === generation.current &&
           currentUser.current?.id === actor.id
         ) {
@@ -111,6 +112,7 @@ export function UserProvider({ children }) {
       .catch((error) => {
         if (
           error.name !== "AbortError" &&
+          serial === usersRequest.current &&
           started === generation.current &&
           currentUser.current?.id === actor.id
         ) {
@@ -128,6 +130,27 @@ export function UserProvider({ children }) {
     if (loggedUser?.role === "ADMIN") refreshUsers(controller.signal);
     return () => controller.abort();
   }, [loggedUser?.id, loggedUser?.role, refreshUsers]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    function locationsChanged() {
+      refreshUsers(controller.signal);
+      if (currentUser.current) refreshSession(controller.signal);
+    }
+    function focusUsers() {
+      refreshUsers(controller.signal);
+    }
+    window.addEventListener("inventory:locations-changed", locationsChanged);
+    window.addEventListener("focus", focusUsers);
+    return () => {
+      controller.abort();
+      window.removeEventListener(
+        "inventory:locations-changed",
+        locationsChanged,
+      );
+      window.removeEventListener("focus", focusUsers);
+    };
+  }, [refreshUsers, refreshSession]);
 
   async function reloadUsers() {
     setUsersLoading(true);

@@ -10,7 +10,7 @@ Object.assign(process.env, {
   DB_PASSWORD: "test",
 });
 const { createApp } = await import("../src/app.js");
-const { hashToken } = await import("../src/security.js");
+const { hashToken, publicUser } = await import("../src/security.js");
 const { pool, inTransaction } = await import("../src/db.js");
 const password = "A long test password 2026!";
 const origin = "http://localhost:5173";
@@ -24,9 +24,12 @@ const config = {
 class FakeDatabase {
   constructor() {
     this.users = [];
+    this.locations = [];
+    this.forceDuplicate = false;
     this.sessions = new Map();
     this.fail = false;
     this.calls = [];
+    this.nextUserNumber = 4;
   }
   async execute(sql, values = []) {
     if (this.fail)
@@ -41,7 +44,11 @@ class FakeDatabase {
     if (q.includes("FROM users WHERE id = ? FOR SHARE"))
       return [[...this.users.filter((u) => u.id === values[0])]];
     if (q.startsWith("SELECT is_active FROM locations"))
-      return [[{ is_active: 1 }]];
+      return [
+        this.locations
+          .filter((row) => row.code === values[0])
+          .map((row) => ({ is_active: row.is_active })),
+      ];
     if (q.startsWith("INSERT INTO auth_sessions")) {
       const [token_hash, user_id, csrf_token, remember_me] = values;
       this.sessions.set(token_hash, {
@@ -75,20 +82,167 @@ class FakeDatabase {
         if (session.user_id === values[0]) this.sessions.delete(key);
       return [{ affectedRows: 1 }];
     }
-    if (q.startsWith("SELECT id, full_name"))
-      return [this.users.map(({ password_hash, ...user }) => user)];
+    if (q.startsWith("SELECT id, full_name")) {
+      const selected = q.includes("WHERE id = ?")
+        ? this.users.filter((user) => user.id === values[0])
+        : this.users;
+      return [selected.map(({ password_hash, ...user }) => user)];
+    }
+    if (q.startsWith("SELECT id FROM users WHERE role = 'ADMIN'"))
+      return [
+        this.users.filter((user) => user.role === "ADMIN" && user.is_active),
+      ];
+    if (q.startsWith("SELECT code FROM locations")) {
+      const rows = q.includes("WHERE name = ?")
+        ? this.locations.filter(
+            (row) =>
+              row.name.toLowerCase() === values[0].toLowerCase() &&
+              row.code !== values[1],
+          )
+        : this.locations.filter(
+            (row) =>
+              row.code === values[0] &&
+              (!q.includes("is_active = 1") || row.is_active),
+          );
+      return [rows.map(({ code }) => ({ code }))];
+    }
+    if (q.startsWith("SELECT id FROM users WHERE assigned_location"))
+      return [
+        this.users
+          .filter((row) => row.assigned_location === values[0] && row.is_active)
+          .slice(0, 1),
+      ];
+    if (q.startsWith("SELECT code, name, contact_number")) {
+      let selected = this.locations;
+      if (q.includes("is_active = 1"))
+        selected = selected.filter((row) => row.is_active);
+      if (q.includes("code = ?"))
+        selected = selected.filter((row) => row.code === values[0]);
+      return [structuredClone(selected)];
+    }
+    if (q.startsWith("INSERT INTO locations")) {
+      const [code, name, contact_number] = values;
+      if (
+        this.forceDuplicate ||
+        this.locations.some(
+          (row) =>
+            row.code === code || row.name.toLowerCase() === name.toLowerCase(),
+        )
+      )
+        throw Object.assign(new Error("duplicate location"), {
+          code: "ER_DUP_ENTRY",
+        });
+      this.locations.push({
+        code,
+        name,
+        contact_number,
+        is_active: 1,
+        version: 1,
+      });
+      return [{ affectedRows: 1 }];
+    }
+    if (q.startsWith("UPDATE locations SET name")) {
+      const [name, contact_number, code, version] = values;
+      const row = this.locations.find(
+        (item) => item.code === code && item.version === version,
+      );
+      if (!row) return [{ affectedRows: 0 }];
+      Object.assign(row, { name, contact_number, version: version + 1 });
+      return [{ affectedRows: 1 }];
+    }
+    if (q.startsWith("UPDATE locations SET is_active")) {
+      const [is_active, code, version] = values;
+      const row = this.locations.find(
+        (item) => item.code === code && item.version === version,
+      );
+      if (!row) return [{ affectedRows: 0 }];
+      Object.assign(row, {
+        is_active: Number(is_active),
+        version: version + 1,
+      });
+      return [{ affectedRows: 1 }];
+    }
+    if (q.startsWith("SELECT * FROM users WHERE id = ?"))
+      return [[...this.users.filter((user) => user.id === values[0])]];
+    if (q.startsWith("INSERT INTO users")) {
+      const [
+        id,
+        full_name,
+        contact_number,
+        username,
+        password_hash,
+        role,
+        assigned_location,
+      ] = values;
+      if (this.users.some((user) => user.username === username))
+        throw Object.assign(new Error("duplicate username"), {
+          code: "ER_DUP_ENTRY",
+        });
+      const user_number = this.nextUserNumber++;
+      this.users.push({
+        id,
+        user_number,
+        full_name,
+        contact_number,
+        username,
+        password_hash,
+        role,
+        assigned_location,
+        is_active: 1,
+        location_active: 1,
+      });
+      return [{ affectedRows: 1, insertId: user_number }];
+    }
+    if (q.startsWith("UPDATE users SET full_name")) {
+      const [
+        full_name,
+        contact_number,
+        username,
+        role,
+        assigned_location,
+        is_active,
+        password_hash,
+        id,
+      ] = values;
+      const user = this.users.find((row) => row.id === id);
+      if (!user) return [{ affectedRows: 0 }];
+      Object.assign(user, {
+        full_name,
+        contact_number,
+        username,
+        role,
+        assigned_location,
+        is_active,
+        password_hash,
+      });
+      return [{ affectedRows: 1 }];
+    }
+    if (q.startsWith("UPDATE users SET is_active = 0")) {
+      const user = this.users.find((row) => row.id === values[0]);
+      if (!user) return [{ affectedRows: 0 }];
+      user.is_active = 0;
+      return [{ affectedRows: 1 }];
+    }
     if (q.startsWith("SELECT code, name FROM locations"))
-      return [[{ code: "LOC-001", name: "Polgahawela" }]];
+      return [
+        this.locations
+          .filter((row) => row.is_active)
+          .map(({ code, name }) => ({ code, name })),
+      ];
     throw new Error(`Unimplemented fake query: ${q}`);
   }
   async getConnection() {
     const snapshot = structuredClone(this.sessions);
+    const previousUsers = structuredClone(this.users);
+    const previousLocations = structuredClone(this.locations);
     return {
       execute: this.execute.bind(this),
       beginTransaction: async () => {},
       commit: async () => {},
       rollback: async () => {
         this.sessions = snapshot;
+        this.users = previousUsers;
+        this.locations = previousLocations;
       },
       release() {},
       destroy() {},
@@ -110,10 +264,36 @@ after(async () => {
 beforeEach(() => {
   db.fail = false;
   db.calls = [];
+  db.nextUserNumber = 4;
+  db.forceDuplicate = false;
   db.sessions.clear();
+  db.locations = [
+    {
+      code: "LOC-001",
+      name: "Polgahawela",
+      contact_number: "0376737585",
+      is_active: 1,
+      version: 1,
+    },
+    {
+      code: "LOC-002",
+      name: "Weeraketiya",
+      contact_number: "0477587435",
+      is_active: 1,
+      version: 1,
+    },
+    {
+      code: "LOC-003",
+      name: "Wattala",
+      contact_number: null,
+      is_active: 0,
+      version: 1,
+    },
+  ];
   db.users = [
     {
       id: "U1",
+      user_number: 3,
       full_name: "Test Admin",
       username: "admin",
       contact_number: "0711111111",
@@ -420,4 +600,594 @@ test("malformed JSON is a 400 rather than an exception response with a stack tra
   const data = await response.json();
   assert.equal(data.code, "INVALID_BODY");
   assert.equal(data.stack, undefined);
+});
+
+const newAccount = (username = "newuser") => ({
+  fullName: "New Person",
+  contactNumber: "0711111111",
+  username,
+  role: "STORE_MANAGER",
+  assignedLocation: "LOC-001",
+  password,
+  confirmPassword: password,
+});
+
+test("login, restored session and user list all return the same display code", async () => {
+  const session = await login();
+  assert.equal(session.data.user.userCode, "U003");
+  assert.equal(session.data.user.id, "U1");
+  const me = await request("/auth/me", session);
+  assert.equal(me.data.user.userCode, "U003");
+  const list = await request("/users", session);
+  assert.equal(list.data.users[0].userCode, "U003");
+});
+
+test("create returns the database-assigned code immediately and preserves the UUID", async () => {
+  const session = await login();
+  const created = await request("/users", {
+    ...session,
+    method: "POST",
+    body: newAccount(),
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.data.user.userCode, "U004");
+  assert.match(created.data.user.id, /^[a-f0-9-]{36}$/);
+  assert.equal(created.data.user.password_hash, undefined);
+  const list = await request("/users", session);
+  assert.equal(
+    list.data.users.find((user) => user.id === created.data.user.id).userCode,
+    "U004",
+  );
+});
+
+test("formatting keeps the entire number beyond three digits", () => {
+  for (const [number, expected] of [
+    [1, "U001"],
+    [3, "U003"],
+    [999, "U999"],
+    [1000, "U1000"],
+    [4294967295, "U4294967295"],
+  ]) {
+    assert.equal(
+      publicUser({ id: "unchanged", user_number: number }).userCode,
+      expected,
+    );
+  }
+});
+
+test("missing or invalid numbers do not fabricate a misleading code", () => {
+  for (const number of [undefined, null, 0, -1, 1.5, "invalid", 4294967296])
+    assert.equal(
+      publicUser({ id: "uuid", user_number: number }).userCode,
+      null,
+    );
+});
+
+test("create and update reject client-supplied display codes", async () => {
+  const session = await login();
+  const created = await request("/users", {
+    ...session,
+    method: "POST",
+    body: { ...newAccount(), userCode: "U003" },
+  });
+  assert.equal(created.response.status, 400);
+  const updated = await request("/users/U1", {
+    ...session,
+    method: "PUT",
+    body: { ...newAccount(), isActive: true, user_number: 100 },
+  });
+  assert.equal(updated.response.status, 400);
+  assert.equal(db.users.length, 1);
+});
+
+test("editing a user retains the same code and identity without resetting its password", async () => {
+  const session = await login();
+  const created = await request("/users", {
+    ...session,
+    method: "POST",
+    body: newAccount(),
+  });
+  const user = created.data.user;
+  const hash = db.users.find((row) => row.id === user.id).password_hash;
+  const result = await request(`/users/${user.id}`, {
+    ...session,
+    method: "PUT",
+    body: {
+      ...newAccount(),
+      fullName: "Changed Name",
+      password: "",
+      confirmPassword: "",
+      isActive: true,
+    },
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.user.userCode, "U004");
+  assert.equal(result.data.user.id, user.id);
+  assert.equal(result.data.user.fullName, "Changed Name");
+  assert.equal(db.users.find((row) => row.id === user.id).password_hash, hash);
+});
+
+test("deactivation and reactivation retain the code, and new users get a different code", async () => {
+  const session = await login();
+  const first = await request("/users", {
+    ...session,
+    method: "POST",
+    body: newAccount(),
+  });
+  const id = first.data.user.id;
+  const removed = await request(`/users/${id}`, {
+    ...session,
+    method: "DELETE",
+  });
+  assert.equal(removed.response.status, 200);
+  const second = await request("/users", {
+    ...session,
+    method: "POST",
+    body: newAccount("seconduser"),
+  });
+  assert.equal(second.data.user.userCode, "U005");
+  const restored = await request(`/users/${id}`, {
+    ...session,
+    method: "PUT",
+    body: {
+      ...newAccount(),
+      password: "",
+      confirmPassword: "",
+      isActive: true,
+    },
+  });
+  assert.equal(restored.response.status, 200);
+  assert.equal(restored.data.user.userCode, "U004");
+  assert.equal(restored.data.user.id, id);
+});
+
+test("a duplicate username fails without inventing a new display code", async () => {
+  const session = await login();
+  const result = await request("/users", {
+    ...session,
+    method: "POST",
+    body: newAccount("admin"),
+  });
+  assert.equal(result.response.status, 409);
+  assert.equal(db.users.length, 1);
+  assert.equal(result.data.user, undefined);
+});
+
+test("non-admin users cannot create, edit or deactivate accounts", async () => {
+  for (const role of ["STORE_MANAGER", "PRODUCTION_MANAGER"]) {
+    db.users[0].role = role;
+    const session = await login();
+    for (const [path, method, body] of [
+      ["/users", "POST", newAccount()],
+      ["/users/U1", "PUT", { ...newAccount(), isActive: true }],
+      ["/users/U1", "DELETE", undefined],
+    ]) {
+      const result = await request(path, { ...session, method, body });
+      assert.equal(result.response.status, 403);
+    }
+  }
+});
+
+const locationForm = {
+  code: "LOC-005",
+  name: "Kandy",
+  contactNumber: "0811234567",
+};
+
+test("Admin reads active and inactive locations, with the stock guard unavailable by default", async () => {
+  const session = await login();
+  const result = await request("/locations", session);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.locations.length, 3);
+  assert.equal(result.data.locations[2].isActive, false);
+  assert.equal(result.data.locations[2].contactNumber, "");
+  assert.equal(result.data.deactivationAvailable, false);
+});
+
+test("Production Manager reads only the assigned location", async () => {
+  db.users[0].role = "PRODUCTION_MANAGER";
+  const session = await login();
+  const result = await request("/locations", session);
+  assert.deepEqual(
+    result.data.locations.map((row) => row.code),
+    ["LOC-001"],
+  );
+});
+
+test("Store Manager reads only the active directory for transfer destinations", async () => {
+  db.users[0].role = "STORE_MANAGER";
+  const session = await login();
+  const result = await request("/locations", session);
+  assert.deepEqual(
+    result.data.locations.map((row) => row.code),
+    ["LOC-001", "LOC-002"],
+  );
+  assert.equal(result.data.deactivationAvailable, false);
+});
+
+test("anonymous callers cannot read the location directory", async () => {
+  assert.equal((await request("/locations")).response.status, 401);
+});
+
+test("Admin creates a normalized location and user-assignment choices contain it", async () => {
+  const session = await login();
+  const created = await request("/locations", {
+    ...session,
+    method: "POST",
+    body: { ...locationForm, code: " loc-005 ", contactNumber: "081 123 4567" },
+  });
+  assert.equal(created.response.status, 201);
+  assert.deepEqual(created.data.location, {
+    code: "LOC-005",
+    name: "Kandy",
+    contactNumber: "0811234567",
+    isActive: true,
+    version: 1,
+  });
+  const choices = await request("/users/locations", session);
+  assert.ok(
+    choices.data.locations.some(
+      (row) => row.code === "LOC-005" && row.name === "Kandy",
+    ),
+  );
+});
+
+test("duplicate location codes, including inactive ones, return a field error", async () => {
+  const session = await login();
+  const result = await request("/locations", {
+    ...session,
+    method: "POST",
+    body: { ...locationForm, code: "LOC-003" },
+  });
+  assert.equal(result.response.status, 409);
+  assert.equal(result.data.code, "DUPLICATE_LOCATION");
+  assert.ok(result.data.fields.code);
+  assert.equal(db.locations.length, 3);
+});
+
+test("duplicate location names are rejected case-insensitively", async () => {
+  const session = await login();
+  const result = await request("/locations", {
+    ...session,
+    method: "POST",
+    body: { ...locationForm, name: "polgahawela" },
+  });
+  assert.equal(result.response.status, 409);
+  assert.ok(result.data.fields.name);
+});
+
+test("a DB unique-constraint error does not return the unrelated username error", async () => {
+  const session = await login();
+  db.forceDuplicate = true;
+  const result = await request("/locations", {
+    ...session,
+    method: "POST",
+    body: locationForm,
+  });
+  assert.equal(result.response.status, 409);
+  assert.equal(result.data.code, "DUPLICATE_LOCATION");
+  assert.doesNotMatch(result.data.message, /username/);
+});
+
+test("invalid phone/code and unknown status fields cannot create locations", async () => {
+  const session = await login();
+  for (const body of [
+    { ...locationForm, contactNumber: "123" },
+    { ...locationForm, code: "';DROP TABLE users;" },
+    { ...locationForm, isActive: false },
+  ]) {
+    assert.equal(
+      (await request("/locations", { ...session, method: "POST", body }))
+        .response.status,
+      400,
+    );
+  }
+  assert.equal(db.locations.length, 3);
+});
+
+test("SQL-looking location names remain bound values rather than executable SQL", async () => {
+  const session = await login();
+  const name = "Kandy'; DROP TABLE users; --";
+  const result = await request("/locations", {
+    ...session,
+    method: "POST",
+    body: { ...locationForm, name },
+  });
+  assert.equal(result.response.status, 201);
+  const insert = db.calls.find((call) =>
+    call.q.startsWith("INSERT INTO locations"),
+  );
+  assert.ok(!insert.q.includes(name));
+  assert.equal(insert.values[1], name);
+  assert.equal(db.users.length, 1);
+});
+
+test("editing persists a new name/phone and increments the version", async () => {
+  const session = await login();
+  const result = await request("/locations/LOC-002", {
+    ...session,
+    method: "PUT",
+    body: {
+      name: "Weeraketiya Store",
+      contactNumber: "0471111111",
+      version: 1,
+    },
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.location.version, 2);
+  const list = await request("/locations", session);
+  assert.equal(
+    list.data.locations.find((row) => row.code === "LOC-002").contactNumber,
+    "0471111111",
+  );
+  const choices = await request("/users/locations", session);
+  assert.equal(
+    choices.data.locations.find((row) => row.code === "LOC-002").name,
+    "Weeraketiya Store",
+  );
+});
+
+test("a stale second edit cannot overwrite the first saved edit", async () => {
+  const session = await login();
+  const body = {
+    name: "First saved name",
+    contactNumber: "0471111111",
+    version: 1,
+  };
+  assert.equal(
+    (await request("/locations/LOC-002", { ...session, method: "PUT", body }))
+      .response.status,
+    200,
+  );
+  const stale = await request("/locations/LOC-002", {
+    ...session,
+    method: "PUT",
+    body: { ...body, name: "Stale overwrite" },
+  });
+  assert.equal(stale.response.status, 409);
+  assert.equal(stale.data.code, "LOCATION_CHANGED");
+  assert.equal(
+    db.locations.find((row) => row.code === "LOC-002").name,
+    "First saved name",
+  );
+});
+
+test("location codes cannot be changed through the edit body", async () => {
+  const session = await login();
+  const result = await request("/locations/LOC-002", {
+    ...session,
+    method: "PUT",
+    body: {
+      name: "Store",
+      contactNumber: "0471111111",
+      version: 1,
+      code: "LOC-999",
+    },
+  });
+  assert.equal(result.response.status, 400);
+});
+
+test("nonexistent edit targets return a 404", async () => {
+  const session = await login();
+  const result = await request("/locations/LOC-999", {
+    ...session,
+    method: "PUT",
+    body: { name: "Store", contactNumber: "0471111111", version: 1 },
+  });
+  assert.equal(result.response.status, 404);
+});
+
+test("location writes require CSRF and the trusted Origin", async () => {
+  const session = await login();
+  assert.equal(
+    (
+      await request("/locations", {
+        cookie: session.cookie,
+        method: "POST",
+        body: locationForm,
+      })
+    ).response.status,
+    403,
+  );
+  assert.equal(
+    (
+      await request("/locations", {
+        ...session,
+        requestOrigin: "https://evil.example",
+        method: "POST",
+        body: locationForm,
+      })
+    ).response.status,
+    403,
+  );
+});
+
+test("Store and Production managers cannot mutate locations", async () => {
+  for (const role of ["STORE_MANAGER", "PRODUCTION_MANAGER"]) {
+    db.users[0].role = role;
+    const session = await login();
+    for (const [path, method, body] of [
+      ["/locations", "POST", locationForm],
+      [
+        "/locations/LOC-002",
+        "PUT",
+        { name: "Store", contactNumber: "0471111111", version: 1 },
+      ],
+      ["/locations/LOC-002/status", "PUT", { isActive: false, version: 1 }],
+    ])
+      assert.equal(
+        (await request(path, { ...session, method, body })).response.status,
+        403,
+      );
+  }
+});
+
+test("deactivation refuses locations with assigned active users", async () => {
+  const session = await login();
+  const result = await request("/locations/LOC-001/status", {
+    ...session,
+    method: "PUT",
+    body: { isActive: false, version: 1 },
+  });
+  assert.equal(result.response.status, 409);
+  assert.equal(result.data.code, "LOCATION_HAS_USERS");
+  assert.equal(db.locations[0].is_active, 1);
+});
+
+test("deactivation fails closed when server-side stock verification is unavailable", async () => {
+  const session = await login();
+  const result = await request("/locations/LOC-002/status", {
+    ...session,
+    method: "PUT",
+    body: { isActive: false, version: 1 },
+  });
+  assert.equal(result.response.status, 409);
+  assert.equal(result.data.code, "STOCK_CHECK_UNAVAILABLE");
+  assert.equal(db.locations[1].is_active, 1);
+});
+
+test("activation works without a stock verifier and adds the location to user choices", async () => {
+  const session = await login();
+  const result = await request("/locations/LOC-003/status", {
+    ...session,
+    method: "PUT",
+    body: { isActive: true, version: 1 },
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.location.version, 2);
+  assert.equal(result.data.location.isActive, true);
+  const choices = await request("/users/locations", session);
+  assert.ok(choices.data.locations.some((row) => row.code === "LOC-003"));
+});
+
+test("a missing/old version cannot change location status", async () => {
+  const session = await login();
+  assert.equal(
+    (
+      await request("/locations/LOC-003/status", {
+        ...session,
+        method: "PUT",
+        body: { isActive: true },
+      })
+    ).response.status,
+    400,
+  );
+  assert.equal(
+    (
+      await request("/locations/LOC-003/status", {
+        ...session,
+        method: "PUT",
+        body: { isActive: true, version: 2 },
+      })
+    ).response.status,
+    409,
+  );
+});
+
+test("users cannot be assigned to an inactive location", async () => {
+  const session = await login();
+  const result = await request("/users", {
+    ...session,
+    method: "POST",
+    body: { ...newAccount(), assignedLocation: "LOC-003" },
+  });
+  assert.equal(result.response.status, 400);
+  assert.ok(result.data.fields.assignedLocation);
+});
+
+test("location directory DB failures return a generic 503", async () => {
+  const session = await login();
+  db.fail = true;
+  const result = await request("/locations", session);
+  assert.equal(result.response.status, 503);
+  assert.doesNotMatch(JSON.stringify(result.data), /sensitive SQL/);
+});
+
+test("locations have no hard-delete endpoint", async () => {
+  const session = await login();
+  const result = await request("/locations/LOC-002", {
+    ...session,
+    method: "DELETE",
+  });
+  assert.equal(result.response.status, 404);
+  assert.equal(db.locations.length, 3);
+});
+
+async function withVerifier(verifier, operation) {
+  const custom = createApp(db, config, {
+    verifyLocationCanDeactivate: verifier,
+  }).listen(0, "127.0.0.1");
+  await new Promise((resolve) => custom.once("listening", resolve));
+  const originalBase = base;
+  base = `http://127.0.0.1:${custom.address().port}/api`;
+  try {
+    await operation();
+  } finally {
+    base = originalBase;
+    await new Promise((resolve) => custom.close(resolve));
+  }
+}
+
+test("an injected stock verifier can reject deactivation without changing location state", async () => {
+  const { ApiError } = await import("../src/errors.js");
+  await withVerifier(
+    async () => {
+      throw new ApiError(
+        409,
+        "LOCATION_HAS_STOCK",
+        "Move the remaining stock first.",
+      );
+    },
+    async () => {
+      const session = await login();
+      const result = await request("/locations/LOC-002/status", {
+        ...session,
+        method: "PUT",
+        body: { isActive: false, version: 1 },
+      });
+      assert.equal(result.response.status, 409);
+      assert.equal(result.data.code, "LOCATION_HAS_STOCK");
+      assert.equal(db.locations[1].is_active, 1);
+    },
+  );
+});
+
+test("stock verification must explicitly return true before deactivation", async () => {
+  await withVerifier(
+    async () => false,
+    async () => {
+      const session = await login();
+      const result = await request("/locations/LOC-002/status", {
+        ...session,
+        method: "PUT",
+        body: { isActive: false, version: 1 },
+      });
+      assert.equal(result.response.status, 409);
+      assert.equal(db.locations[1].is_active, 1);
+    },
+  );
+});
+
+test("verified deactivation uses the existing transaction connection and retains the location record", async () => {
+  await withVerifier(
+    async (connection, code) => {
+      assert.equal(typeof connection.execute, "function");
+      assert.equal(code, "LOC-002");
+      return true;
+    },
+    async () => {
+      const session = await login();
+      const result = await request("/locations/LOC-002/status", {
+        ...session,
+        method: "PUT",
+        body: { isActive: false, version: 1 },
+      });
+      assert.equal(result.response.status, 200);
+      assert.equal(result.data.location.isActive, false);
+      assert.equal(result.data.location.version, 2);
+      assert.equal(db.locations.length, 3);
+      const choices = await request("/users/locations", session);
+      assert.ok(!choices.data.locations.some((row) => row.code === "LOC-002"));
+    },
+  );
 });

@@ -1,6 +1,24 @@
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useUsers } from "./UserContext";
+import { api } from "../services/api";
 
-const InventoryContext = createContext();
+const InventoryContext = createContext(null);
+const EMPTY_LOCATIONS = [];
+const EMPTY_STATE = {
+  scope: "",
+  items: EMPTY_LOCATIONS,
+  error: "",
+  loading: false,
+  deactivationAvailable: false,
+};
 
 export function InventoryProvider({ children }) {
   // CATEGORY DATA
@@ -114,29 +132,133 @@ export function InventoryProvider({ children }) {
       minimumStock: 100,
     },
   ]);
-  //location data
-const [locations, setLocations] = useState([
-  {
-    code: "LOC-001",
-    name: "Polgahawela",
-    contactNumber: "0376737585",
-  },
-  {
-    code: "LOC-002",
-    name: "Weeraketiya",
-    contactNumber: "0477587435",
-  },
-  {
-    code: "LOC-003",
-    name: "Wattala",
-    contactNumber: "0336589495",
-  },
-  {
-    code: "LOC-004",
-    name: "Hasalaka",
-    contactNumber: "0554467689",
-  },
-]);
+
+  const { loggedUser } = useUsers();
+  const scope = loggedUser
+    ? JSON.stringify([
+        loggedUser.id,
+        loggedUser.role,
+        loggedUser.assignedLocation,
+      ])
+    : "";
+  const [locationState, setLocationState] = useState(EMPTY_STATE);
+  const requestNumber = useRef(0);
+
+  const loadLocations = useCallback(
+    async (signal) => {
+      const serial = ++requestNumber.current;
+      if (!scope) return;
+      try {
+        const result = await api("/locations", { signal });
+        if (signal?.aborted || serial !== requestNumber.current) return;
+        setLocationState({
+          scope,
+          items: result.locations,
+          error: "",
+          loading: false,
+          deactivationAvailable: result.deactivationAvailable === true,
+        });
+      } catch (error) {
+        if (error.name === "AbortError" || serial !== requestNumber.current)
+          return;
+        setLocationState((old) => ({
+          scope,
+          items: old.scope === scope ? old.items : EMPTY_LOCATIONS,
+          error: error.message,
+          loading: false,
+          deactivationAvailable:
+            old.scope === scope && old.deactivationAvailable,
+        }));
+      }
+    },
+    [scope],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const reload = () => {
+      loadLocations(controller.signal);
+    };
+    if (scope) reload();
+    window.addEventListener("focus", reload);
+    window.addEventListener("inventory:locations-changed", reload);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", reload);
+      window.removeEventListener("inventory:locations-changed", reload);
+    };
+  }, [scope, loadLocations]);
+
+  const allLocations =
+    locationState.scope === scope && scope
+      ? locationState.items
+      : EMPTY_LOCATIONS;
+  const locations = useMemo(
+    () => allLocations.filter((location) => location.isActive),
+    [allLocations],
+  );
+  const locationsLoading =
+    Boolean(scope) && (locationState.scope !== scope || locationState.loading);
+  const locationsError =
+    locationState.scope === scope ? locationState.error : "";
+  const locationDeactivationAvailable =
+    locationState.scope === scope && locationState.deactivationAvailable;
+
+  async function refreshLocations() {
+    setLocationState((old) => ({ ...old, loading: true, error: "" }));
+    await loadLocations();
+  }
+
+  async function saveLocation(path, method, body) {
+    if (loggedUser?.role !== "ADMIN")
+      throw new Error("Administrator access is required.");
+    // Invalidate older GETs; they must not overwrite the saved location.
+    requestNumber.current += 1;
+    const owner = scope;
+    const result = await api(path, { method, body });
+    setLocationState((old) => {
+      if (old.scope !== owner) return old;
+      const exists = old.items.some(
+        (item) => item.code === result.location.code,
+      );
+      const items = exists
+        ? old.items.map((item) =>
+            item.code === result.location.code ? result.location : item,
+          )
+        : [...old.items, result.location];
+      return {
+        ...old,
+        items: items.sort((a, b) => a.code.localeCompare(b.code)),
+        error: "",
+        loading: false,
+      };
+    });
+    // Refresh active choices in UserContext and other location consumers.
+    window.dispatchEvent(new Event("inventory:locations-changed"));
+    return result.location;
+  }
+
+  async function addLocation(form) {
+    return saveLocation("/locations", "POST", {
+      code: form.code,
+      name: form.name,
+      contactNumber: form.contactNumber,
+    });
+  }
+  async function updateLocation(code, form) {
+    return saveLocation(`/locations/${encodeURIComponent(code)}`, "PUT", {
+      name: form.name,
+      contactNumber: form.contactNumber,
+      version: form.version,
+    });
+  }
+  async function setLocationActive(code, isActive, version) {
+    return saveLocation(
+      `/locations/${encodeURIComponent(code)}/status`,
+      "PUT",
+      { isActive, version },
+    );
+  }
 
   return (
     <InventoryContext.Provider
@@ -146,7 +268,14 @@ const [locations, setLocations] = useState([
         materials,
         setMaterials,
         locations,
-        setLocations,
+        allLocations,
+        locationsLoading,
+        locationsError,
+        locationDeactivationAvailable,
+        refreshLocations,
+        addLocation,
+        updateLocation,
+        setLocationActive,
       }}
     >
       {children}
@@ -155,5 +284,8 @@ const [locations, setLocations] = useState([
 }
 
 export function useInventory() {
-  return useContext(InventoryContext);
+  const context = useContext(InventoryContext);
+  if (!context)
+    throw new Error("useInventory must be used inside InventoryProvider");
+  return context;
 }
