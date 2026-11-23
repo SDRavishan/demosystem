@@ -45,7 +45,13 @@ export default function UserManagement() {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return users.filter((user) =>
-      [user.id, user.fullName, user.username, user.role, user.assignedLocation]
+      [
+        user.userCode,
+        user.fullName,
+        user.username,
+        user.role,
+        user.assignedLocation,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query),
@@ -233,8 +239,8 @@ export default function UserManagement() {
                 !usersError &&
                 filtered.map((user) => (
                   <tr key={user.id} className="border-b border-[var(--border)]">
-                    <td className="max-w-[150px] break-all px-3 py-3 text-[11px] text-[var(--secondary)]">
-                      {user.id}
+                    <td className="whitespace-nowrap px-3 py-3 text-[13px] font-medium text-[var(--secondary)]">
+                      {user.userCode || "—"}
                     </td>
                     <td className="px-3 py-3 text-[13px] text-[var(--dark)]">
                       {user.fullName}

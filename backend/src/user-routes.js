@@ -47,7 +47,16 @@ const updateSchema = z
     message: "Passwords do not match.",
   });
 const publicColumns =
-  "id, full_name, contact_number, username, role, assigned_location, is_active";
+  "id, full_name, contact_number, username, role, assigned_location, is_active, user_number";
+
+async function readPublicUser(connection, id) {
+  const [rows] = await connection.execute(
+    `SELECT ${publicColumns} FROM users WHERE id = ?`,
+    [id],
+  );
+  if (!rows[0]) throw new ApiError(404, "NOT_FOUND", "User not found.");
+  return publicUser(rows[0]);
+}
 
 async function lockAdmin(connection, userId) {
   // Serialize administrative account changes and re-check the actor inside the transaction.
@@ -94,9 +103,10 @@ export function userRoutes(db, security) {
     const form = parse(createSchema, req.body);
     const id = randomUUID();
     const passwordHash = await bcrypt.hash(form.password, 12);
-    await inTransaction(db, async (connection) => {
+    const user = await inTransaction(db, async (connection) => {
       await lockAdmin(connection, req.user.id);
       await checkLocation(connection, form.assignedLocation);
+      // MySQL assigns user_number. Keep the UUID for relationships and API paths.
       await connection.execute(
         `INSERT INTO users
         (id, full_name, contact_number, username, password_hash, role, assigned_location, is_active)
@@ -111,18 +121,11 @@ export function userRoutes(db, security) {
           form.assignedLocation,
         ],
       );
+      return readPublicUser(connection, id);
     });
     res.status(201).json({
       success: true,
-      user: {
-        id,
-        fullName: form.fullName,
-        contactNumber: form.contactNumber,
-        username: form.username,
-        role: form.role,
-        assignedLocation: form.assignedLocation,
-        isActive: true,
-      },
+      user,
     });
   });
 
@@ -133,7 +136,7 @@ export function userRoutes(db, security) {
       throw new ApiError(400, "INVALID_ID", "Invalid user ID.");
     const newHash = form.password ? await bcrypt.hash(form.password, 12) : null;
     let revoked = false;
-    await inTransaction(db, async (connection) => {
+    const user = await inTransaction(db, async (connection) => {
       await lockAdmin(connection, req.user.id);
       const [rows] = await connection.execute(
         "SELECT * FROM users WHERE id = ? FOR UPDATE",
@@ -179,19 +182,12 @@ export function userRoutes(db, security) {
           "DELETE FROM auth_sessions WHERE user_id = ?",
           [id],
         );
+      return readPublicUser(connection, id);
     });
     res.json({
       success: true,
       reauthenticate: revoked && id === req.user.id,
-      user: {
-        id,
-        fullName: form.fullName,
-        contactNumber: form.contactNumber,
-        username: form.username,
-        role: form.role,
-        assignedLocation: form.assignedLocation,
-        isActive: form.isActive,
-      },
+      user,
     });
   });
 

@@ -70,7 +70,7 @@ export function createAuthentication(db, config) {
     const [rows] = await db.execute(
       `
       SELECT s.token_hash, s.csrf_token, s.remember_me,
-        u.id, u.full_name, u.contact_number, u.username, u.role, u.assigned_location,
+        u.id, u.user_number, u.full_name, u.contact_number, u.username, u.role, u.assigned_location,
         l.name AS location_name
       FROM auth_sessions s
       JOIN users u ON u.id = s.user_id
@@ -136,8 +136,14 @@ export function createAuthentication(db, config) {
 }
 
 export function publicUser(row) {
+  const number = Number(row.user_number);
+  const userCode =
+    Number.isInteger(number) && number > 0 && number <= 4294967295
+      ? `U${String(number).padStart(3, "0")}`
+      : null;
   return {
     id: row.id,
+    userCode,
     fullName: row.full_name,
     contactNumber: row.contact_number,
     username: row.username,
