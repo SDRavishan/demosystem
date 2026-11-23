@@ -1,0 +1,83 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+import { randomUUID } from "node:crypto";
+import { rateLimit } from "express-rate-limit";
+import { authRoutes } from "./auth-routes.js";
+import { userRoutes } from "./user-routes.js";
+import { ApiError, errorHandler } from "./errors.js";
+import { createAuthentication, requireTrustedOrigin } from "./security.js";
+
+export function createApp(db, config) {
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", config.trustProxyHops || false);
+  app.use((req, res, next) => {
+    req.requestId = randomUUID();
+    res.set("X-Request-ID", req.requestId);
+    next();
+  });
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: config.origin,
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "X-CSRF-Token"],
+    }),
+  );
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+  app.use(
+    "/api",
+    rateLimit({
+      windowMs: 60 * 1000,
+      limit: 200,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      message: {
+        success: false,
+        code: "RATE_LIMITED",
+        message: "Too many requests. Please try again shortly.",
+      },
+    }),
+  );
+  app.use("/api", requireTrustedOrigin(config));
+  app.use(express.json({ limit: "16kb" }));
+  app.use(cookieParser());
+  app.use("/api", (req, res, next) => {
+    if (
+      !["GET", "HEAD", "OPTIONS", "DELETE"].includes(req.method) &&
+      !req.is("application/json")
+    ) {
+      throw new ApiError(415, "JSON_REQUIRED", "Send application/json.");
+    }
+    next();
+  });
+
+  const security = createAuthentication(db, config);
+  app.get("/api/health", async (req, res) => {
+    await db.execute("SELECT 1");
+    res.json({
+      success: true,
+      message: "Backend is running.",
+      database: "Connected",
+    });
+  });
+  app.use("/api/auth", authRoutes(db, config, security));
+  app.use("/api/users", userRoutes(db, security));
+  app.use((req, res) =>
+    res
+      .status(404)
+      .json({
+        success: false,
+        code: "NOT_FOUND",
+        message: "API endpoint not found.",
+      }),
+  );
+  app.use(errorHandler);
+  return app;
+}

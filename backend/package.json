@@ -1,0 +1,24 @@
+{
+  "name": "sumithra-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed:admin": "node scripts/seed-admin.js",
+    "clean:sessions": "node scripts/clean-sessions.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mysql2": "^3.14.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.0.0",
+    "bcryptjs": "^3.0.2",
+    "zod": "^4.6.6",
+    "helmet": "^8.1.0",
+    "express-rate-limit": "^8.0.0",
+    "cookie-parser": "^1.4.7"
+  },
+  "devDependencies": { "nodemon": "3.1.11" }
+}
