@@ -76,8 +76,10 @@ const stockSelection = `SELECT s.location_code, s.material_code, s.quantity, s.v
   JOIN users actor ON actor.id = ? AND actor.is_active = 1`;
 const stockScope = `(actor.role = 'ADMIN' OR (actor.role IN ('STORE_MANAGER','PRODUCTION_MANAGER')
   AND actor.assigned_location = s.location_code AND l.is_active = 1))`;
-const historySelection = `SELECT t.*, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS date, adj.id AS adjustment_request_id
+const historySelection = `SELECT t.*, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS date, adj.id AS adjustment_request_id, COALESCE(tf_out.id, tf_in.id) AS transfer_id
   FROM stock_transactions t LEFT JOIN stock_adjustment_requests adj ON adj.applied_transaction_id = t.id
+  LEFT JOIN stock_transfers tf_out ON tf_out.out_transaction_id = t.id
+  LEFT JOIN stock_transfers tf_in ON tf_in.in_transaction_id = t.id
   JOIN locations l ON l.code = t.location_code
   JOIN users actor ON actor.id = ? AND actor.is_active = 1`;
 const historyScope = `(actor.role = 'ADMIN' OR (actor.role = 'STORE_MANAGER'

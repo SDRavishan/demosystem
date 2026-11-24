@@ -19,9 +19,14 @@ import {
 const WarehouseStockContext = createContext(null);
 const EMPTY = [];
 const LEGACY_MESSAGE =
-  "Stock transfers are temporarily unavailable while their backend is connected. Existing browser data has not been deleted or imported.";
+  "Use StockAdjustmentContext and StockTransferContext for request actions.";
 function unavailable() {
-  throw new Error(LEGACY_MESSAGE);
+  throw new Error(
+    "Direct history writes are disabled. Use the stock or request APIs.",
+  );
+}
+function transferUnavailable() {
+  throw new Error("Use StockTransferContext for transfer actions.");
 }
 function adjustmentUnavailable() {
   throw new Error("Use StockAdjustmentContext for adjustment actions.");
@@ -331,9 +336,9 @@ function StockSession({ user, children }) {
           blockReason: "Use StockAdjustmentContext for adjustment review.",
         }),
         reviewAdjustmentRequest: adjustmentUnavailable,
-        sendStockTransfer: unavailable,
-        confirmStockTransfer: unavailable,
-        reportStockTransferIssue: unavailable,
+        sendStockTransfer: transferUnavailable,
+        confirmStockTransfer: transferUnavailable,
+        reportStockTransferIssue: transferUnavailable,
       }}
     >
       {children}

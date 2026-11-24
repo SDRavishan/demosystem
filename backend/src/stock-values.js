@@ -82,6 +82,11 @@ export function publicTransaction(row) {
     createdAt: row.created_at,
     referenceRequestId: row.adjustment_request_id
       ? `ADJ-${String(row.adjustment_request_id).padStart(6, "0")}`
+      : row.transfer_id
+        ? `TRF-${String(row.transfer_id).padStart(6, "0")}`
+        : null,
+    referenceTransferId: row.transfer_id
+      ? `TRF-${String(row.transfer_id).padStart(6, "0")}`
       : null,
     adjustmentDirection:
       row.type === "ADJUSTMENT"

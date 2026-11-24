@@ -12,6 +12,7 @@ import { materialRoutes, verifyCategoryUnused } from "./material-routes.js";
 import { stockRoutes, transactionRoutes } from "./stock-routes.js";
 import { materialRequestRoutes } from "./material-request-routes.js";
 import { stockAdjustmentRoutes } from "./stock-adjustment-routes.js";
+import { stockTransferRoutes } from "./stock-transfer-routes.js";
 import { ApiError, errorHandler } from "./errors.js";
 import { createAuthentication, requireTrustedOrigin } from "./security.js";
 
@@ -99,6 +100,7 @@ export function createApp(
   app.use("/api/transactions", transactionRoutes(db, security));
   app.use("/api/material-requests", materialRequestRoutes(db, security));
   app.use("/api/stock-adjustments", stockAdjustmentRoutes(db, security));
+  app.use("/api/stock-transfers", stockTransferRoutes(db, security));
   app.use((req, res) =>
     res.status(404).json({
       success: false,
