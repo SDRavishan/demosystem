@@ -12,6 +12,23 @@ import { api } from "../services/api";
 
 const InventoryContext = createContext(null);
 const EMPTY_LOCATIONS = [];
+const EMPTY_CATEGORIES = [];
+const EMPTY_MATERIALS = [];
+const EMPTY_MATERIAL_STATE = {
+  scope: "",
+  items: EMPTY_MATERIALS,
+  error: "",
+  loading: false,
+  deletionAvailable: false,
+};
+const EMPTY_CATEGORY_STATE = {
+  scope: "",
+  items: EMPTY_CATEGORIES,
+  units: [],
+  error: "",
+  loading: false,
+  deletionAvailable: false,
+};
 const EMPTY_STATE = {
   scope: "",
   items: EMPTY_LOCATIONS,
@@ -21,118 +38,6 @@ const EMPTY_STATE = {
 };
 
 export function InventoryProvider({ children }) {
-  // CATEGORY DATA
-  const [categories, setCategories] = useState([
-    {
-      code: "C001",
-      name: "Fabric",
-      defaultUnit: "m",
-      description: "Garment fabric materials (cotton, polyester, etc.)",
-    },
-    {
-      code: "C002",
-      name: "Thread",
-      defaultUnit: "rolls",
-      description: "Sewing thread materials",
-    },
-    {
-      code: "C003",
-      name: "Button",
-      defaultUnit: "pcs",
-      description: "Garment buttons and fasteners",
-    },
-    {
-      code: "C004",
-      name: "Zipper",
-      defaultUnit: "pcs",
-      description: "Zipper materials",
-    },
-    {
-      code: "C005",
-      name: "Interlining",
-      defaultUnit: "m",
-      description: "Interlining and fusible materials",
-    },
-    {
-      code: "C006",
-      name: "Velcro",
-      defaultUnit: "m",
-      description: "Velcro and hook & loop materials",
-    },
-    {
-      code: "C007",
-      name: "Labels",
-      defaultUnit: "pcs",
-      description: "Labels, tags and branding materials",
-    },
-    {
-      code: "C008",
-      name: "Elastic",
-      defaultUnit: "m",
-      description: "Elastic materials",
-    },
-  ]);
-
-  // MATERIAL DATA
-  const [materials, setMaterials] = useState([
-    {
-      code: "M001",
-      name: "Cotton Fabric",
-      category: "Fabric",
-      unit: "m",
-      minimumStock: 150,
-    },
-    {
-      code: "M002",
-      name: "Black Thread",
-      category: "Thread",
-      unit: "rolls",
-      minimumStock: 50,
-    },
-    {
-      code: "M003",
-      name: "Button Type A",
-      category: "Button",
-      unit: "pcs",
-      minimumStock: 300,
-    },
-    {
-      code: "M004",
-      name: "Zipper Black",
-      category: "Zipper",
-      unit: "pcs",
-      minimumStock: 150,
-    },
-    {
-      code: "M005",
-      name: "Button Type B",
-      category: "Button",
-      unit: "pcs",
-      minimumStock: 300,
-    },
-    {
-      code: "M006",
-      name: "White Thread",
-      category: "Thread",
-      unit: "rolls",
-      minimumStock: 50,
-    },
-    {
-      code: "M007",
-      name: "White Fabric",
-      category: "Fabric",
-      unit: "m",
-      minimumStock: 150,
-    },
-    {
-      code: "M008",
-      name: "Elastic",
-      category: "Elastic",
-      unit: "m",
-      minimumStock: 100,
-    },
-  ]);
-
   const { loggedUser } = useUsers();
   const scope = loggedUser
     ? JSON.stringify([
@@ -143,6 +48,273 @@ export function InventoryProvider({ children }) {
     : "";
   const [locationState, setLocationState] = useState(EMPTY_STATE);
   const requestNumber = useRef(0);
+  const [categoryState, setCategoryState] = useState(EMPTY_CATEGORY_STATE);
+  const categoryRequest = useRef(0);
+  const [materialState, setMaterialState] = useState(EMPTY_MATERIAL_STATE);
+  const materialRequest = useRef(0);
+
+  const loadMaterials = useCallback(
+    async (signal) => {
+      const serial = ++materialRequest.current;
+      if (!scope) return;
+      try {
+        const result = await api("/materials", { signal });
+        if (signal?.aborted || serial !== materialRequest.current) return;
+        setMaterialState({
+          scope,
+          items: result.materials,
+          error: "",
+          loading: false,
+          deletionAvailable: result.deletionAvailable === true,
+        });
+      } catch (error) {
+        if (error.name === "AbortError" || serial !== materialRequest.current)
+          return;
+        setMaterialState((old) => ({
+          ...EMPTY_MATERIAL_STATE,
+          scope,
+          items: old.scope === scope ? old.items : EMPTY_MATERIALS,
+          error: error.message,
+        }));
+      }
+    },
+    [scope],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const reload = () => {
+      loadMaterials(controller.signal);
+    };
+    if (scope) reload();
+    window.addEventListener("focus", reload);
+    window.addEventListener("inventory:materials-changed", reload);
+    window.addEventListener("inventory:categories-changed", reload);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", reload);
+      window.removeEventListener("inventory:materials-changed", reload);
+      window.removeEventListener("inventory:categories-changed", reload);
+    };
+  }, [scope, loadMaterials]);
+
+  const loadCategories = useCallback(
+    async (signal) => {
+      const serial = ++categoryRequest.current;
+      if (!scope) return;
+      try {
+        const result = await api("/categories", { signal });
+        if (signal?.aborted || serial !== categoryRequest.current) return;
+        setCategoryState({
+          scope,
+          items: result.categories,
+          units: result.units,
+          error: "",
+          loading: false,
+          deletionAvailable: result.deletionAvailable === true,
+        });
+      } catch (error) {
+        if (error.name === "AbortError" || serial !== categoryRequest.current)
+          return;
+        setCategoryState((old) => ({
+          ...EMPTY_CATEGORY_STATE,
+          scope,
+          items: old.scope === scope ? old.items : EMPTY_CATEGORIES,
+          units: old.scope === scope ? old.units : [],
+          error: error.message,
+        }));
+      }
+    },
+    [scope],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const reload = () => {
+      loadCategories(controller.signal);
+    };
+    if (scope) reload();
+    window.addEventListener("focus", reload);
+    window.addEventListener("inventory:categories-changed", reload);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", reload);
+      window.removeEventListener("inventory:categories-changed", reload);
+    };
+  }, [scope, loadCategories]);
+
+  const categories =
+    categoryState.scope === scope && scope
+      ? categoryState.items
+      : EMPTY_CATEGORIES;
+  const categoryUnits =
+    categoryState.scope === scope ? categoryState.units : [];
+  const categoriesLoading =
+    Boolean(scope) && (categoryState.scope !== scope || categoryState.loading);
+  const categoriesError =
+    categoryState.scope === scope ? categoryState.error : "";
+  const categoryDeletionAvailable =
+    categoryState.scope === scope && categoryState.deletionAvailable;
+
+  async function refreshCategories() {
+    if (!scope) return;
+    setCategoryState((old) => ({ ...old, loading: true, error: "" }));
+    await loadCategories();
+  }
+
+  async function saveCategory(path, method, body, deletedCode = null) {
+    if (!["ADMIN", "STORE_MANAGER"].includes(loggedUser?.role))
+      throw new Error("You do not have permission to manage categories.");
+    const owner = scope;
+    categoryRequest.current += 1;
+    let result;
+    try {
+      result = await api(path, { method, body });
+    } catch (error) {
+      setCategoryState((old) =>
+        old.scope === owner ? { ...old, loading: false } : old,
+      );
+      throw error;
+    }
+    setCategoryState((old) => {
+      if (old.scope !== owner) return old;
+      let items;
+      if (method === "DELETE") {
+        items = old.items.filter((item) => item.code !== deletedCode);
+      } else {
+        const exists = old.items.some(
+          (item) => item.code === result.category.code,
+        );
+        items = exists
+          ? old.items.map((item) =>
+              item.code === result.category.code ? result.category : item,
+            )
+          : [...old.items, result.category];
+      }
+      return {
+        ...old,
+        items: items.sort((a, b) => a.code.localeCompare(b.code)),
+        error: "",
+        loading: false,
+      };
+    });
+    window.dispatchEvent(new Event("inventory:categories-changed"));
+    return result.category;
+  }
+
+  async function addCategory(form) {
+    return saveCategory("/categories", "POST", {
+      code: form.code,
+      name: form.name,
+      defaultUnit: form.defaultUnit,
+      description: form.description,
+    });
+  }
+  async function updateCategory(code, form) {
+    return saveCategory(`/categories/${encodeURIComponent(code)}`, "PUT", {
+      name: form.name,
+      defaultUnit: form.defaultUnit,
+      description: form.description,
+      version: form.version,
+    });
+  }
+  async function deleteCategory(code, version) {
+    return saveCategory(
+      `/categories/${encodeURIComponent(code)}`,
+      "DELETE",
+      { version },
+      code,
+    );
+  }
+
+  const materialRecords =
+    materialState.scope === scope && scope
+      ? materialState.items
+      : EMPTY_MATERIALS;
+  const materials = useMemo(() => {
+    const names = new Map(
+      categories.map((category) => [category.code, category.name]),
+    );
+    return materialRecords.map((material) => ({
+      ...material,
+      category: names.get(material.categoryCode) ?? material.category,
+    }));
+  }, [materialRecords, categories]);
+  const materialsLoading =
+    Boolean(scope) && (materialState.scope !== scope || materialState.loading);
+  const materialsError =
+    materialState.scope === scope ? materialState.error : "";
+  const materialDeletionAvailable =
+    materialState.scope === scope && materialState.deletionAvailable;
+
+  async function refreshMaterials() {
+    if (!scope) return;
+    setMaterialState((old) => ({ ...old, loading: true, error: "" }));
+    await loadMaterials();
+  }
+  async function saveMaterial(path, method, body, deletedCode = null) {
+    if (!["ADMIN", "STORE_MANAGER"].includes(loggedUser?.role))
+      throw new Error("You do not have permission to manage materials.");
+    const owner = scope;
+    materialRequest.current += 1;
+    let result;
+    try {
+      result = await api(path, { method, body });
+    } catch (error) {
+      setMaterialState((old) =>
+        old.scope === owner ? { ...old, loading: false } : old,
+      );
+      throw error;
+    }
+    setMaterialState((old) => {
+      if (old.scope !== owner) return old;
+      const exists =
+        method !== "DELETE" &&
+        old.items.some((item) => item.code === result.material.code);
+      const items =
+        method === "DELETE"
+          ? old.items.filter((item) => item.code !== deletedCode)
+          : exists
+            ? old.items.map((item) =>
+                item.code === result.material.code ? result.material : item,
+              )
+            : [...old.items, result.material];
+      return {
+        ...old,
+        items: items.sort((a, b) => a.code.localeCompare(b.code)),
+        loading: false,
+        error: "",
+      };
+    });
+    window.dispatchEvent(new Event("inventory:materials-changed"));
+    return result.material;
+  }
+  async function addMaterial(form) {
+    return saveMaterial("/materials", "POST", {
+      code: form.code,
+      name: form.name,
+      categoryCode: form.categoryCode,
+      unit: form.unit,
+      minimumStock: form.minimumStock,
+    });
+  }
+  async function updateMaterial(code, form) {
+    return saveMaterial(`/materials/${encodeURIComponent(code)}`, "PUT", {
+      name: form.name,
+      categoryCode: form.categoryCode,
+      unit: form.unit,
+      minimumStock: form.minimumStock,
+      version: form.version,
+    });
+  }
+  async function deleteMaterial(code, version) {
+    return saveMaterial(
+      `/materials/${encodeURIComponent(code)}`,
+      "DELETE",
+      { version },
+      code,
+    );
+  }
 
   const loadLocations = useCallback(
     async (signal) => {
@@ -264,9 +436,22 @@ export function InventoryProvider({ children }) {
     <InventoryContext.Provider
       value={{
         categories,
-        setCategories,
+        categoryUnits,
+        categoriesLoading,
+        categoriesError,
+        categoryDeletionAvailable,
+        refreshCategories,
+        addCategory,
+        updateCategory,
+        deleteCategory,
         materials,
-        setMaterials,
+        materialsLoading,
+        materialsError,
+        materialDeletionAvailable,
+        refreshMaterials,
+        addMaterial,
+        updateMaterial,
+        deleteMaterial,
         locations,
         allLocations,
         locationsLoading,

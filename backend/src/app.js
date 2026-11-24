@@ -7,13 +7,19 @@ import { rateLimit } from "express-rate-limit";
 import { authRoutes } from "./auth-routes.js";
 import { userRoutes } from "./user-routes.js";
 import { locationRoutes } from "./location-routes.js";
+import { categoryRoutes } from "./category-routes.js";
+import { materialRoutes, verifyCategoryUnused } from "./material-routes.js";
 import { ApiError, errorHandler } from "./errors.js";
 import { createAuthentication, requireTrustedOrigin } from "./security.js";
 
 export function createApp(
   db,
   config,
-  { verifyLocationCanDeactivate = null } = {},
+  {
+    verifyLocationCanDeactivate = null,
+    verifyCategoryCanDelete = verifyCategoryUnused,
+    verifyMaterialCanDelete = null,
+  } = {},
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -77,6 +83,14 @@ export function createApp(
   app.use(
     "/api/locations",
     locationRoutes(db, security, { verifyLocationCanDeactivate }),
+  );
+  app.use(
+    "/api/categories",
+    categoryRoutes(db, security, { verifyCategoryCanDelete }),
+  );
+  app.use(
+    "/api/materials",
+    materialRoutes(db, security, { verifyMaterialCanDelete }),
   );
   app.use((req, res) =>
     res.status(404).json({
