@@ -1,43 +1,36 @@
-
 import { useMemo, useState } from "react";
 import { useInventory } from "../../context/InventoryContext";
 import { useUsers } from "../../context/UserContext";
 import { useWarehouseStock } from "../../context/WarehouseStockContext";
 
 function CurrentStock({ Layout }) {
-  const { locations, materials } = useInventory();
+  const {
+    locations: activeLocations,
+    allLocations,
+    materials,
+  } = useInventory();
   const { loggedUser } = useUsers();
-  const { warehouseStock } = useWarehouseStock();
+  const { warehouseStock, stockLoading, stockError, refreshStock } =
+    useWarehouseStock();
 
   const [search, setSearch] = useState("");
-  const [selectedLocation, setSelectedLocation] =
-    useState("ALL");
+  const [selectedLocation, setSelectedLocation] = useState("ALL");
 
   const role = loggedUser?.role;
   const isAdmin = role === "ADMIN";
+  const locations = isAdmin ? allLocations : activeLocations;
   const assignedLocation = loggedUser?.assignedLocation;
 
-  const selectedLocationCode = isAdmin
-    ? selectedLocation
-    : assignedLocation;
+  const selectedLocationCode = isAdmin ? selectedLocation : assignedLocation;
 
   const normalizedMaterials = useMemo(() => {
     return (materials ?? []).map((item) => ({
-      code: String(
-        item.code ?? item.materialCode ?? ""
-      ),
-      name: String(
-        item.name ?? item.materialName ?? ""
-      ),
-      category: String(
-        item.category ?? item.categoryName ?? "-"
-      ),
+      code: String(item.code ?? item.materialCode ?? ""),
+      name: String(item.name ?? item.materialName ?? ""),
+      category: String(item.category ?? item.categoryName ?? "-"),
       unit: String(item.unit ?? ""),
       minimumStockLevel: Number(
-        item.minimumStockLevel ??
-        item.minStockLevel ??
-        item.minimumStock ??
-        0
+        item.minimumStockLevel ?? item.minStockLevel ?? item.minimumStock ?? 0,
       ),
     }));
   }, [materials]);
@@ -53,25 +46,21 @@ function CurrentStock({ Layout }) {
           return isAdmin;
         }
 
-        return (
-          item.locationCode === selectedLocationCode
-        );
+        return item.locationCode === selectedLocationCode;
       })
       .map((item) => {
         const material = normalizedMaterials.find(
-          (m) => m.code === item.materialCode
+          (m) => m.code === item.materialCode,
         );
 
         const quantity = Number(item.quantity ?? 0);
 
         const minimumLevel = Number(
-          material?.minimumStockLevel ??
-          item.minimumStockLevel ??
-          0
+          material?.minimumStockLevel ?? item.minimumStockLevel ?? 0,
         );
 
         const location = (locations ?? []).find(
-          (loc) => loc.code === item.locationCode
+          (loc) => loc.code === item.locationCode,
         );
 
         let stockStatus = "Normal";
@@ -86,8 +75,7 @@ function CurrentStock({ Layout }) {
           locationCode: item.locationCode,
           locationName: location?.name ?? item.locationCode,
           materialCode: item.materialCode,
-          materialName:
-            material?.name ?? item.materialName,
+          materialName: material?.name ?? item.materialName,
           category: material?.category ?? "-",
           quantity,
           unit: material?.unit || item.unit,
@@ -104,9 +92,7 @@ function CurrentStock({ Layout }) {
           row.locationCode.toLowerCase().includes(query)
         );
       })
-      .sort((a, b) =>
-        a.materialName.localeCompare(b.materialName)
-      );
+      .sort((a, b) => a.materialName.localeCompare(b.materialName));
   }, [
     warehouseStock,
     normalizedMaterials,
@@ -118,15 +104,15 @@ function CurrentStock({ Layout }) {
   ]);
 
   const lowStockCount = stockRows.filter(
-    (item) => item.stockStatus === "Low Stock"
+    (item) => item.stockStatus === "Low Stock",
   ).length;
 
   const warningCount = stockRows.filter(
-    (item) => item.stockStatus === "Warning"
+    (item) => item.stockStatus === "Warning",
   ).length;
 
   const normalCount = stockRows.filter(
-    (item) => item.stockStatus === "Normal"
+    (item) => item.stockStatus === "Normal",
   ).length;
 
   const getStatusStyle = (status) => {
@@ -151,11 +137,35 @@ function CurrentStock({ Layout }) {
           </h1>
 
           <p className="mt-1 text-[14px] text-[#5F7399]">
-            View available materials and stock levels
-            across storage locations.
+            View available materials and stock levels across storage locations.
           </p>
         </div>
 
+        {stockError && (
+          <div
+            role="alert"
+            className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+          >
+            <p>{stockError} Previously loaded figures may be out of date.</p>
+            <button
+              type="button"
+              onClick={refreshStock}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+        {stockLoading && (
+          <p role="status" className="mt-4 text-sm text-[#5F7399]">
+            Refreshing stock…
+          </p>
+        )}
+        {!isAdmin && !assignedLocation && (
+          <p role="alert" className="mt-4 text-sm text-red-600">
+            No location is assigned. Contact the administrator.
+          </p>
+        )}
         {/* SUMMARY */}
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[
@@ -186,12 +196,10 @@ function CurrentStock({ Layout }) {
               className="flex items-center justify-between rounded-xl border border-[#D6E0EE] bg-white p-5 shadow-sm"
             >
               <div>
-                <p className="text-[13px] text-[#5F7399]">
-                  {card.label}
-                </p>
+                <p className="text-[13px] text-[#5F7399]">{card.label}</p>
 
                 <h2 className="mt-2 text-[29px] font-semibold text-[#102040]">
-                  {card.value}
+                  {stockLoading || stockError ? "—" : card.value}
                 </h2>
               </div>
 
@@ -233,20 +241,13 @@ function CurrentStock({ Layout }) {
               {isAdmin ? (
                 <select
                   value={selectedLocation}
-                  onChange={(e) =>
-                    setSelectedLocation(e.target.value)
-                  }
+                  onChange={(e) => setSelectedLocation(e.target.value)}
                   className="h-[44px] rounded-lg border border-[#D6E0EE] bg-white px-3 text-[13px] text-[#102040] outline-none focus:border-[#F20D24]"
                 >
-                  <option value="ALL">
-                    All Locations
-                  </option>
+                  <option value="ALL">All Locations</option>
 
                   {(locations ?? []).map((location) => (
-                    <option
-                      key={location.code}
-                      value={location.code}
-                    >
+                    <option key={location.code} value={location.code}>
                       {location.code} - {location.name}
                     </option>
                   ))}
@@ -254,10 +255,9 @@ function CurrentStock({ Layout }) {
               ) : (
                 <div className="flex h-[44px] items-center rounded-lg border border-[#D6E0EE] bg-[#F3F6FA] px-4 text-[13px] text-[#5F7399]">
                   {assignedLocation
-                    ? (locations ?? []).find(
-                        (loc) =>
-                          loc.code === assignedLocation
-                      )?.name ?? assignedLocation
+                    ? ((locations ?? []).find(
+                        (loc) => loc.code === assignedLocation,
+                      )?.name ?? assignedLocation)
                     : "No location assigned"}
                 </div>
               )}
@@ -334,7 +334,11 @@ function CurrentStock({ Layout }) {
                       colSpan={7}
                       className="px-4 py-12 text-center text-[14px] text-[#5F7399]"
                     >
-                      No stock records found.
+                      {stockLoading
+                        ? "Loading stock…"
+                        : stockError
+                          ? "Stock could not be loaded. Use Retry above."
+                          : "No stock records found. Record the first Stock In to create a stock record."}
                     </td>
                   </tr>
                 )}

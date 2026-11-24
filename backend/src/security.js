@@ -8,6 +8,12 @@ export const hashToken = (token) =>
   createHash("sha256").update(token).digest("hex");
 export const newToken = () => randomBytes(32).toString("hex");
 export const tokenPattern = /^[a-f0-9]{64}$/;
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .email("Enter a valid email address.");
 export const passwordSchema = z
   .string()
   .min(15, "Use at least 15 characters.")
@@ -70,7 +76,7 @@ export function createAuthentication(db, config) {
     const [rows] = await db.execute(
       `
       SELECT s.token_hash, s.csrf_token, s.remember_me,
-        u.id, u.user_number, u.full_name, u.contact_number, u.username, u.role, u.assigned_location,
+        u.id, u.user_number, u.full_name, u.contact_number, u.username, u.email, u.role, u.assigned_location,
         l.name AS location_name
       FROM auth_sessions s
       JOIN users u ON u.id = s.user_id
@@ -147,6 +153,7 @@ export function publicUser(row) {
     fullName: row.full_name,
     contactNumber: row.contact_number,
     username: row.username,
+    email: row.email ?? null,
     role: row.role,
     assignedLocation: row.assigned_location,
     locationName: row.location_name ?? null,

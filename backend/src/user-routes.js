@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ApiError, parse } from "./errors.js";
 import { inTransaction } from "./db.js";
 import {
+  emailSchema,
   passwordSchema,
   publicUser,
   ROLES,
@@ -12,6 +13,7 @@ import {
 } from "./security.js";
 
 const details = {
+  email: emailSchema,
   fullName: z.string().trim().min(1).max(120),
   contactNumber: z
     .string()
@@ -37,6 +39,8 @@ const createSchema = z
 const updateSchema = z
   .object({
     ...details,
+    // Omission preserves the email for older clients; new forms require it.
+    email: emailSchema.optional(),
     isActive: z.boolean(),
     password: z.union([z.literal(""), passwordSchema]).optional(),
     confirmPassword: z.string().optional(),
@@ -47,7 +51,7 @@ const updateSchema = z
     message: "Passwords do not match.",
   });
 const publicColumns =
-  "id, full_name, contact_number, username, role, assigned_location, is_active, user_number";
+  "id, full_name, contact_number, username, role, assigned_location, is_active, user_number, email";
 
 async function readPublicUser(connection, id) {
   const [rows] = await connection.execute(
@@ -109,8 +113,8 @@ export function userRoutes(db, security) {
       // MySQL assigns user_number. Keep the UUID for relationships and API paths.
       await connection.execute(
         `INSERT INTO users
-        (id, full_name, contact_number, username, password_hash, role, assigned_location, is_active)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+        (id, full_name, contact_number, username, password_hash, role, assigned_location, email, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         [
           id,
           form.fullName,
@@ -119,6 +123,7 @@ export function userRoutes(db, security) {
           passwordHash,
           form.role,
           form.assignedLocation,
+          form.email,
         ],
       );
       return readPublicUser(connection, id);
@@ -159,7 +164,7 @@ export function userRoutes(db, security) {
       await checkLocation(connection, form.assignedLocation);
       await connection.execute(
         `UPDATE users SET full_name = ?, contact_number = ?, username = ?,
-        role = ?, assigned_location = ?, is_active = ?, password_hash = ? WHERE id = ?`,
+        role = ?, assigned_location = ?, is_active = ?, password_hash = ?, email = ? WHERE id = ?`,
         [
           form.fullName,
           form.contactNumber,
@@ -168,6 +173,7 @@ export function userRoutes(db, security) {
           form.assignedLocation,
           form.isActive,
           newHash || old.password_hash,
+          form.email === undefined ? (old.email ?? null) : form.email,
           id,
         ],
       );

@@ -10,6 +10,7 @@ const ROLES = {
 const EMPTY = {
   fullName: "",
   contactNumber: "",
+  email: "",
   role: "",
   assignedLocation: "",
   username: "",
@@ -49,6 +50,7 @@ export default function UserManagement() {
         user.userCode,
         user.fullName,
         user.username,
+        user.email,
         user.role,
         user.assignedLocation,
       ]
@@ -65,6 +67,7 @@ export default function UserManagement() {
         ? {
             fullName: user.fullName,
             contactNumber: user.contactNumber || "",
+            email: user.email || "",
             role: user.role,
             assignedLocation: user.assignedLocation || "",
             username: user.username,
@@ -95,6 +98,11 @@ export default function UserManagement() {
     if (!form.fullName.trim()) next.fullName = "Full name is required.";
     if (!/^0\d{9}$/.test(form.contactNumber.replace(/\s/g, "")))
       next.contactNumber = "Enter a valid 10-digit contact number.";
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ||
+      form.email.trim().length > 254
+    )
+      next.email = "Enter a valid email address.";
     if (!ROLES[form.role]) next.role = "Select a role.";
     if (
       !accountLocations.some(
@@ -155,6 +163,12 @@ export default function UserManagement() {
   }
 
   const self = editing?.id === loggedUser?.id;
+  const missingEmails = users.filter(
+    (user) =>
+      user.isActive &&
+      ["ADMIN", "STORE_MANAGER", "PRODUCTION_MANAGER"].includes(user.role) &&
+      !user.email,
+  ).length;
   return (
     <AdminLayout>
       <h1 className="text-[34px] font-semibold text-[var(--dark)]">
@@ -163,6 +177,12 @@ export default function UserManagement() {
       <p className="mt-1 text-[15px] text-[var(--secondary)]">
         Manage system users and their assigned storage locations.
       </p>
+      {missingEmails > 0 && (
+        <p className="mt-4 rounded-lg bg-amber-50 p-3 text-[13px] text-amber-800">
+          Add email addresses for {missingEmails} active Admin/Store
+          Manager/Production Manager account(s) to prepare stock alerts.
+        </p>
+      )}
       {(usersError || pageError) && (
         <div
           role="alert"
@@ -211,13 +231,14 @@ export default function UserManagement() {
           User List
         </h2>
         <div className="mt-4 max-h-[550px] overflow-auto">
-          <table className="w-full min-w-[1050px] text-left">
+          <table className="w-full min-w-[1250px] text-left">
             <thead className="sticky top-0 bg-[#F4F6FA]">
               <tr>
                 {[
                   "User ID",
                   "Full Name",
                   "Contact No.",
+                  "Email",
                   "Role",
                   "Assigned Location",
                   "Username",
@@ -247,6 +268,11 @@ export default function UserManagement() {
                     </td>
                     <td className="px-3 py-3 text-[13px] text-[var(--dark)]">
                       {user.contactNumber}
+                    </td>
+                    <td className="max-w-[240px] break-all px-3 py-3 text-[13px] text-[var(--dark)]">
+                      {user.email || (
+                        <span className="text-amber-700">Not added</span>
+                      )}
                     </td>
                     <td className="px-3 py-3 text-[13px] text-[var(--dark)]">
                       {ROLES[user.role]}
@@ -295,7 +321,7 @@ export default function UserManagement() {
               {(usersLoading || usersError || filtered.length === 0) && (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={9}
                     className="p-10 text-center text-[13px] text-[var(--secondary)]"
                   >
                     {usersLoading
@@ -343,6 +369,7 @@ export default function UserManagement() {
                 {[
                   ["fullName", "Full Name *", "text"],
                   ["contactNumber", "Contact Number *", "tel"],
+                  ["email", "Email Address *", "email"],
                 ].map(([name, label, type]) => (
                   <div key={name}>
                     <label
@@ -355,6 +382,8 @@ export default function UserManagement() {
                       id={`user-${name}`}
                       name={name}
                       type={type}
+                      maxLength={type === "email" ? 254 : undefined}
+                      autoComplete={type === "email" ? "email" : undefined}
                       value={form[name]}
                       onChange={change}
                       className={inputClass}

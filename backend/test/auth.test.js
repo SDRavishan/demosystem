@@ -173,6 +173,7 @@ class FakeDatabase {
         password_hash,
         role,
         assigned_location,
+        email,
       ] = values;
       if (this.users.some((user) => user.username === username))
         throw Object.assign(new Error("duplicate username"), {
@@ -188,6 +189,7 @@ class FakeDatabase {
         password_hash,
         role,
         assigned_location,
+        email,
         is_active: 1,
         location_active: 1,
       });
@@ -202,6 +204,7 @@ class FakeDatabase {
         assigned_location,
         is_active,
         password_hash,
+        email,
         id,
       ] = values;
       const user = this.users.find((row) => row.id === id);
@@ -214,6 +217,7 @@ class FakeDatabase {
         assigned_location,
         is_active,
         password_hash,
+        email,
       });
       return [{ affectedRows: 1 }];
     }
@@ -568,6 +572,7 @@ test("new account passwords are validated and Confirm Password must match", asyn
   const body = {
     fullName: "New Person",
     contactNumber: "0711111111",
+    email: "newperson@example.test",
     username: "newuser",
     role: "STORE_MANAGER",
     assignedLocation: "LOC-001",
@@ -605,6 +610,7 @@ test("malformed JSON is a 400 rather than an exception response with a stack tra
 const newAccount = (username = "newuser") => ({
   fullName: "New Person",
   contactNumber: "0711111111",
+  email: `${username}@example.test`,
   username,
   role: "STORE_MANAGER",
   assignedLocation: "LOC-001",
@@ -1190,4 +1196,144 @@ test("verified deactivation uses the existing transaction connection and retains
       assert.ok(!choices.data.locations.some((row) => row.code === "LOC-002"));
     },
   );
+});
+
+test("new users require a valid email address", async () => {
+  const session = await login();
+  const body = newAccount();
+  delete body.email;
+  const missing = await request("/users", { ...session, method: "POST", body });
+  assert.equal(missing.response.status, 400);
+  assert.ok(missing.data.fields.email);
+  for (const email of [
+    "",
+    "invalid",
+    "user@",
+    "user@example.test\r\nBcc: another@example.test",
+    "a".repeat(255) + "@example.test",
+  ]) {
+    const result = await request("/users", {
+      ...session,
+      method: "POST",
+      body: { ...newAccount(), email },
+    });
+    assert.equal(result.response.status, 400);
+    assert.ok(result.data.fields.email);
+  }
+});
+
+test("created email addresses are normalized and returned by the user list", async () => {
+  const session = await login();
+  const result = await request("/users", {
+    ...session,
+    method: "POST",
+    body: { ...newAccount(), email: "  New.User@Example.Test  " },
+  });
+  assert.equal(result.response.status, 201);
+  assert.equal(result.data.user.email, "new.user@example.test");
+  const list = await request("/users", session);
+  assert.equal(
+    list.data.users.find((user) => user.id === result.data.user.id).email,
+    "new.user@example.test",
+  );
+  assert.equal(result.data.user.password_hash, undefined);
+});
+
+test("legacy accounts without emails can still sign in", async () => {
+  db.users[0].email = null;
+  const session = await login();
+  assert.equal(session.response.status, 200);
+  assert.equal(session.data.user.email, null);
+  assert.equal((await request("/auth/me", session)).data.user.email, null);
+});
+
+test("editing an email preserves the user's code and existing password", async () => {
+  const session = await login();
+  const created = await request("/users", {
+    ...session,
+    method: "POST",
+    body: newAccount(),
+  });
+  const id = created.data.user.id;
+  const previousHash = db.users.find((user) => user.id === id).password_hash;
+  const result = await request(`/users/${id}`, {
+    ...session,
+    method: "PUT",
+    body: {
+      ...newAccount(),
+      email: "changed@example.test",
+      isActive: true,
+      password: "",
+      confirmPassword: "",
+    },
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.user.email, "changed@example.test");
+  assert.equal(result.data.user.userCode, created.data.user.userCode);
+  assert.equal(
+    db.users.find((user) => user.id === id).password_hash,
+    previousHash,
+  );
+});
+
+test("an older update payload omitting email preserves the existing address", async () => {
+  const session = await login();
+  const created = await request("/users", {
+    ...session,
+    method: "POST",
+    body: newAccount(),
+  });
+  const body = {
+    ...newAccount(),
+    fullName: "Edited Name",
+    isActive: true,
+    password: "",
+    confirmPassword: "",
+  };
+  delete body.email;
+  const result = await request(`/users/${created.data.user.id}`, {
+    ...session,
+    method: "PUT",
+    body,
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.user.email, "newuser@example.test");
+});
+
+test("editing an Admin's own email keeps the current session valid", async () => {
+  const session = await login();
+  const previousHash = db.users[0].password_hash;
+  const result = await request("/users/U1", {
+    ...session,
+    method: "PUT",
+    body: {
+      fullName: "Test Admin",
+      contactNumber: "0711111111",
+      username: "admin",
+      role: "ADMIN",
+      assignedLocation: "LOC-001",
+      isActive: true,
+      email: "admin@example.test",
+      password: "",
+      confirmPassword: "",
+    },
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.reauthenticate, false);
+  assert.equal(db.users[0].password_hash, previousHash);
+  const restored = await request("/auth/me", session);
+  assert.equal(restored.response.status, 200);
+  assert.equal(restored.data.user.email, "admin@example.test");
+});
+
+test("shared notification mailboxes are allowed for different usernames", async () => {
+  const session = await login();
+  for (const username of ["firstuser", "seconduser"]) {
+    const result = await request("/users", {
+      ...session,
+      method: "POST",
+      body: { ...newAccount(username), email: "shared@example.test" },
+    });
+    assert.equal(result.response.status, 201);
+  }
 });

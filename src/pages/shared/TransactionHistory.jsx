@@ -35,11 +35,9 @@ const EMPTY_FILTERS = {
 const inputClass =
   "h-[45px] w-full min-w-0 rounded-lg border border-[var(--border)] bg-white px-3 text-[13px] text-[var(--dark)] outline-none focus:border-blue-500";
 
-const labelClass =
-  "mb-2 block text-[13px] font-medium text-[var(--dark)]";
+const labelClass = "mb-2 block text-[13px] font-medium text-[var(--dark)]";
 
-const cellClass =
-  "px-4 py-4 text-[12px] text-[var(--dark)]";
+const cellClass = "px-4 py-4 text-[12px] text-[var(--dark)]";
 
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -58,12 +56,11 @@ function validDate(value) {
   );
 }
 
-function TransactionHistory({
-  Layout,
-  assignedLocation = null,
-}) {
-  const { transactions } = useTransactions();
-  const { locations } = useInventory();
+function TransactionHistory({ Layout, assignedLocation = null }) {
+  const { transactions, historyLoading, historyError, refreshTransactions } =
+    useTransactions();
+  const { locations: activeLocations, allLocations } = useInventory();
+  const locations = assignedLocation === null ? allLocations : activeLocations;
 
   const [filters, setFilters] = useState({
     ...EMPTY_FILTERS,
@@ -74,11 +71,13 @@ function TransactionHistory({
   });
 
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
 
   const assignedLocationName =
-    (locations ?? []).find(
-      (location) => location.code === assignedLocation
-    )?.name || assignedLocation || "";
+    (locations ?? []).find((location) => location.code === assignedLocation)
+      ?.name ||
+    assignedLocation ||
+    "";
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -112,19 +111,21 @@ function TransactionHistory({
     }
 
     setAppliedFilters({ ...filters });
+    setPage(1);
     setError("");
   }
 
   function handleClearFilters() {
     setFilters({ ...EMPTY_FILTERS });
     setAppliedFilters({ ...EMPTY_FILTERS });
+    setPage(1);
     setError("");
   }
 
   const filteredTransactions = useMemo(() => {
     return (transactions ?? [])
       .filter((transaction) => {
-        // Store Managers can only see their assigned location.
+        // Store Managers can only see their assigned location.*
         if (
           assignedLocation !== null &&
           transaction.locationCode !== assignedLocation
@@ -139,10 +140,7 @@ function TransactionHistory({
           return false;
         }
 
-        if (
-          appliedFilters.toDate &&
-          transaction.date > appliedFilters.toDate
-        ) {
+        if (appliedFilters.toDate && transaction.date > appliedFilters.toDate) {
           return false;
         }
 
@@ -153,7 +151,7 @@ function TransactionHistory({
           return false;
         }
 
-        // Admin location filter.
+        // Admin location filter.*
         if (
           assignedLocation === null &&
           appliedFilters.location !== "ALL" &&
@@ -164,13 +162,15 @@ function TransactionHistory({
 
         return true;
       })
-      .sort(
-        (a, b) =>
-          b.date.localeCompare(a.date) ||
-          b.id.localeCompare(a.id)
-      );
+      .sort((a, b) => b.date.localeCompare(a.date) || b.sequence - a.sequence);
   }, [transactions, assignedLocation, appliedFilters]);
 
+  const pages = Math.max(1, Math.ceil(filteredTransactions.length / 50));
+  const currentPage = Math.min(page, pages);
+  const pageRows = filteredTransactions.slice(
+    (currentPage - 1) * 50,
+    currentPage * 50,
+  );
   return (
     <Layout>
       <div className="w-full pb-8">
@@ -182,6 +182,26 @@ function TransactionHistory({
           View stock in, stock out, adjustments and stock transfers.
         </p>
 
+        {historyLoading && (
+          <p role="status" className="mt-4 text-sm text-[var(--secondary)]">
+            Loading transaction history…
+          </p>
+        )}
+        {historyError && (
+          <div
+            role="alert"
+            className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+          >
+            <p>{historyError} Previously loaded history may be out of date.</p>
+            <button
+              type="button"
+              onClick={refreshTransactions}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {/* Filters */}
         <form
           onSubmit={handleSearch}
@@ -189,10 +209,7 @@ function TransactionHistory({
         >
           <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)_auto]">
             <div className="min-w-0">
-              <label
-                htmlFor="history-from"
-                className={labelClass}
-              >
+              <label htmlFor="history-from" className={labelClass}>
                 From Date
               </label>
 
@@ -207,10 +224,7 @@ function TransactionHistory({
             </div>
 
             <div className="min-w-0">
-              <label
-                htmlFor="history-to"
-                className={labelClass}
-              >
+              <label htmlFor="history-to" className={labelClass}>
                 To Date
               </label>
 
@@ -225,10 +239,7 @@ function TransactionHistory({
             </div>
 
             <div className="min-w-0">
-              <label
-                htmlFor="history-type"
-                className={labelClass}
-              >
+              <label htmlFor="history-type" className={labelClass}>
                 Transaction Type
               </label>
 
@@ -250,10 +261,7 @@ function TransactionHistory({
             </div>
 
             <div className="min-w-0">
-              <label
-                htmlFor="history-location"
-                className={labelClass}
-              >
+              <label htmlFor="history-location" className={labelClass}>
                 Storage Location
               </label>
 
@@ -277,10 +285,7 @@ function TransactionHistory({
                   <option value="ALL">All Locations</option>
 
                   {(locations ?? []).map((location) => (
-                    <option
-                      key={location.code}
-                      value={location.code}
-                    >
+                    <option key={location.code} value={location.code}>
                       {location.code} - {location.name}
                     </option>
                   ))}
@@ -308,10 +313,7 @@ function TransactionHistory({
           </div>
 
           {error && (
-            <p
-              role="alert"
-              className="mt-3 text-[13px] text-red-600"
-            >
+            <p role="alert" className="mt-3 text-[13px] text-red-600">
               {error}
             </p>
           )}
@@ -326,9 +328,7 @@ function TransactionHistory({
 
             <span className="text-[13px] text-[var(--secondary)]">
               {filteredTransactions.length}{" "}
-              {filteredTransactions.length === 1
-                ? "Record"
-                : "Records"}
+              {filteredTransactions.length === 1 ? "Record" : "Records"}
             </span>
           </div>
 
@@ -358,7 +358,7 @@ function TransactionHistory({
               </thead>
 
               <tbody>
-                {filteredTransactions.map((transaction) => (
+                {pageRows.map((transaction) => (
                   <tr
                     key={transaction.id}
                     className="border-b border-[var(--border)] hover:bg-[#F8FAFD]"
@@ -375,33 +375,21 @@ function TransactionHistory({
 
                     <td
                       className={`whitespace-nowrap px-4 py-4 text-[12px] font-medium ${
-                        TYPES[transaction.type]?.color ||
-                        "text-[var(--dark)]"
+                        TYPES[transaction.type]?.color || "text-[var(--dark)]"
                       }`}
                     >
-                      {TYPES[transaction.type]?.label ||
-                        transaction.type}
+                      {TYPES[transaction.type]?.label || transaction.type}
                     </td>
 
-                    <td className={cellClass}>
-                      {transaction.materialCode}
-                    </td>
+                    <td className={cellClass}>{transaction.materialCode}</td>
 
-                    <td className={cellClass}>
-                      {transaction.materialName}
-                    </td>
+                    <td className={cellClass}>{transaction.materialName}</td>
 
-                    <td className={cellClass}>
-                      {transaction.locationCode}
-                    </td>
+                    <td className={cellClass}>{transaction.locationCode}</td>
 
-                    <td className={cellClass}>
-                      {transaction.quantity}
-                    </td>
+                    <td className={cellClass}>{transaction.quantity}</td>
 
-                    <td className={cellClass}>
-                      {transaction.unit}
-                    </td>
+                    <td className={cellClass}>{transaction.unit}</td>
                   </tr>
                 ))}
 
@@ -411,12 +399,40 @@ function TransactionHistory({
                       colSpan={8}
                       className="px-4 py-14 text-center text-[14px] text-[var(--secondary)]"
                     >
-                      No transactions found for the selected filters.
+                      {historyLoading
+                        ? "Loading history…"
+                        : historyError
+                          ? "History could not be loaded. Use Retry above."
+                          : "No transactions found for the selected filters."}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[var(--secondary)]">
+            <p>
+              Page {currentPage} of {pages} · {filteredTransactions.length}{" "}
+              matching records
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+                className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={currentPage === pages}
+                onClick={() => setPage(currentPage + 1)}
+                className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
           </div>
         </section>
       </div>
