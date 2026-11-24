@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ApiError, parse } from "./errors.js";
 import { inTransaction } from "./db.js";
+import { applyStockChange } from "./stock-writer.js";
 import {
   codeSchema,
   quantitySchema,
@@ -75,8 +76,9 @@ const stockSelection = `SELECT s.location_code, s.material_code, s.quantity, s.v
   JOIN users actor ON actor.id = ? AND actor.is_active = 1`;
 const stockScope = `(actor.role = 'ADMIN' OR (actor.role IN ('STORE_MANAGER','PRODUCTION_MANAGER')
   AND actor.assigned_location = s.location_code AND l.is_active = 1))`;
-const historySelection = `SELECT t.*, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS date
-  FROM stock_transactions t JOIN locations l ON l.code = t.location_code
+const historySelection = `SELECT t.*, DATE_FORMAT(t.transaction_date, '%Y-%m-%d') AS date, adj.id AS adjustment_request_id
+  FROM stock_transactions t LEFT JOIN stock_adjustment_requests adj ON adj.applied_transaction_id = t.id
+  JOIN locations l ON l.code = t.location_code
   JOIN users actor ON actor.id = ? AND actor.is_active = 1`;
 const historyScope = `(actor.role = 'ADMIN' OR (actor.role = 'STORE_MANAGER'
   AND actor.assigned_location = t.location_code AND l.is_active = 1))`;
@@ -164,8 +166,7 @@ export async function recordMovement(db, actorAtAuthentication, form) {
     );
     const old = stocks[0];
     const previous = thousandths(old.quantity),
-      amount = thousandths(form.quantity),
-      minimum = thousandths(material.minimum_stock);
+      amount = thousandths(form.quantity);
     const next =
       form.type === "STOCK_IN" ? previous + amount : previous - amount;
     if (next < 0)
@@ -186,72 +187,16 @@ export async function recordMovement(db, actorAtAuthentication, form) {
         "STOCK_VERSION_LIMIT",
         "Stock version limit reached. Contact the administrator.",
       );
-    const low = next < minimum;
-    // Equality is Warning, and rearms a later Low episode. First below-minimum receipt also qualifies.
-    const queueAlert = low && (!old.low_alert_open || previous >= minimum);
-    await connection.execute(
-      "UPDATE warehouse_stock SET quantity = ?, version = version + 1, low_alert_open = ? WHERE location_code = ? AND material_code = ?",
-      [decimal(next), low, form.locationCode, material.code],
-    );
-    const [insert] = await connection.execute(
-      `INSERT INTO stock_transactions
-      (transaction_date, type, location_code, material_code, material_name, quantity, unit,
-       previous_quantity, new_quantity, performed_by, performed_by_name, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        form.date,
-        form.type,
-        form.locationCode,
-        material.code,
-        material.name,
-        decimal(amount),
-        material.unit,
-        decimal(previous),
-        decimal(next),
-        actor.id,
-        actor.full_name,
-        form.notes,
-      ],
-    );
-    const transaction = publicTransaction({
-      id: insert.insertId,
-      date: form.date,
+    const result = await applyStockChange(connection, {
+      actor,
+      material,
+      old,
+      locationCode: form.locationCode,
       type: form.type,
-      location_code: form.locationCode,
-      material_code: material.code,
-      material_name: material.name,
-      quantity: decimal(amount),
-      unit: material.unit,
-      previous_quantity: decimal(previous),
-      new_quantity: decimal(next),
-      performed_by: actor.id,
-      performed_by_name: actor.full_name,
+      date: form.date,
+      next,
       notes: form.notes,
-      created_at: new Date().toISOString(),
     });
-    if (queueAlert)
-      await connection.execute(
-        "INSERT INTO stock_alert_outbox (transaction_id, payload_json) VALUES (?, ?)",
-        [
-          insert.insertId,
-          JSON.stringify({
-            event: "LOW_STOCK",
-            locationCode: form.locationCode,
-            materialCode: material.code,
-            materialName: material.name,
-            quantity: Number(decimal(next)),
-            minimumStock: Number(material.minimum_stock),
-            unit: material.unit,
-            transactionId: transaction.id,
-          }),
-        ],
-      );
-    const result = {
-      transaction,
-      previousQuantity: Number(decimal(previous)),
-      newQuantity: Number(decimal(next)),
-      alertQueued: queueAlert,
-    };
     await connection.execute(
       "INSERT INTO stock_operations (actor_id, request_key, request_hash, response_json) VALUES (?, ?, ?, ?)",
       [actor.id, form.requestId, fingerprint, JSON.stringify(result)],

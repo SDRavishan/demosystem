@@ -80,7 +80,14 @@ export function publicTransaction(row) {
     performedByName: row.performed_by_name,
     notes: row.notes,
     createdAt: row.created_at,
-    referenceRequestId: null,
-    adjustmentDirection: null,
+    referenceRequestId: row.adjustment_request_id
+      ? `ADJ-${String(row.adjustment_request_id).padStart(6, "0")}`
+      : null,
+    adjustmentDirection:
+      row.type === "ADJUSTMENT"
+        ? Number(row.new_quantity) > Number(row.previous_quantity)
+          ? "INCREASE"
+          : "DECREASE"
+        : null,
   };
 }

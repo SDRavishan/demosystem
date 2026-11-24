@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import StoreManagerLayout from "../../layouts/StoreManagerLayout";
 
@@ -19,12 +14,7 @@ const EMPTY_FILTERS = {
   toDate: "",
 };
 
-const STATUSES = [
-  "ALL",
-  "PENDING",
-  "APPROVED",
-  "REJECTED",
-];
+const STATUSES = ["ALL", "PENDING", "APPROVED", "REJECTED"];
 
 const LABELS = {
   ALL: "All Statuses",
@@ -39,26 +29,22 @@ const STATUS_STYLES = {
   REJECTED: "bg-red-50 text-red-600",
 };
 
-const labelClass =
-  "mb-2 block text-[13px] font-medium text-[var(--dark)]";
+const labelClass = "mb-2 block text-[13px] font-medium text-[var(--dark)]";
 
 const inputClass =
   "h-[46px] w-full rounded-lg border border-[var(--border)] " +
   "bg-white px-3 text-[13px] text-[var(--dark)] outline-none " +
   "focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
-const readonlyClass =
-  `${inputClass} !bg-[#F3F6FA] !text-[var(--secondary)]`;
+const readonlyClass = `${inputClass} !bg-[#F3F6FA] !text-[var(--secondary)]`;
 
 const formatNumber = (value) =>
   new Intl.NumberFormat("en-GB", {
-    maximumFractionDigits: 10,
+    maximumFractionDigits: 3,
   }).format(Number(value));
 
 const formatDate = (value) =>
-  value
-    ? value.split("-").reverse().join("/")
-    : "-";
+  value ? value.split("-").reverse().join("/") : "-";
 
 const signed = (value) =>
   `${Number(value) > 0 ? "+" : ""}${formatNumber(value)}`;
@@ -68,9 +54,7 @@ function validDate(value) {
     return false;
   }
 
-  const [year, month, day] = value
-    .split("-")
-    .map(Number);
+  const [year, month, day] = value.split("-").map(Number);
 
   const date = new Date(0);
 
@@ -98,8 +82,7 @@ function StatusBadge({ status }) {
   return (
     <span
       className={`inline-flex rounded-full px-3 py-1 text-[12px] font-medium ${
-        STATUS_STYLES[status] ||
-        "bg-gray-100 text-gray-700"
+        STATUS_STYLES[status] || "bg-gray-100 text-gray-700"
       }`}
     >
       {LABELS[status] || status}
@@ -108,12 +91,7 @@ function StatusBadge({ status }) {
 }
 
 // Shared popup layout
-function Modal({
-  title,
-  subtitle,
-  onClose,
-  children,
-}) {
+function Modal({ title, subtitle, onClose, children }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -131,10 +109,7 @@ function Modal({
     return () => {
       document.body.style.overflow = overflow;
 
-      if (
-        opener instanceof HTMLElement &&
-        opener.isConnected
-      ) {
+      if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus();
       }
     };
@@ -156,25 +131,17 @@ function Modal({
         "button:not(:disabled), " +
           "input:not(:disabled), " +
           "select:not(:disabled), " +
-          "textarea:not(:disabled)"
+          "textarea:not(:disabled)",
       ),
-    ].filter(
-      (item) => item.getClientRects().length
-    );
+    ].filter((item) => item.getClientRects().length);
 
     const first = items[0];
     const last = items[items.length - 1];
 
-    if (
-      event.shiftKey &&
-      document.activeElement === first
-    ) {
+    if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last?.focus();
-    } else if (
-      !event.shiftKey &&
-      document.activeElement === last
-    ) {
+    } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault();
       first?.focus();
     }
@@ -201,9 +168,7 @@ function Modal({
         <div className="mb-6 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-xl bg-[#FDE7EA]">
-              <Icon className="text-[27px] text-[var(--primary)]">
-                tune
-              </Icon>
+              <Icon className="text-[27px] text-[var(--primary)]">tune</Icon>
             </div>
 
             <div>
@@ -229,9 +194,7 @@ function Modal({
             onClick={onClose}
             className="rounded-md p-1 text-[var(--secondary)] hover:bg-[#F4F8FC]"
           >
-            <Icon className="text-[24px]">
-              close
-            </Icon>
+            <Icon className="text-[24px]">close</Icon>
           </button>
         </div>
 
@@ -248,6 +211,7 @@ function NewAdjustment({
   getSnapshot,
   onSubmit,
   onClose,
+  blocked,
 }) {
   const [materialCode, setMaterialCode] = useState("");
   const [snapshot, setSnapshot] = useState(null);
@@ -257,17 +221,29 @@ function NewAdjustment({
   const [saving, setSaving] = useState(false);
 
   const submitting = useRef(false);
+  const snapshotSerial = useRef(0);
+  const snapshotAbort = useRef(null);
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+  useEffect(
+    () => () => {
+      snapshotAbort.current?.abort();
+    },
+    [],
+  );
 
   const quantity = Number(physicalQuantity);
 
   const validQuantity =
     physicalQuantity.trim() !== "" &&
     Number.isFinite(quantity) &&
-    quantity >= 0;
+    quantity >= 0 &&
+    quantity <= 999999999.999 &&
+    /^(0|[1-9]\d*)(\.\d{1,3})?$/.test(String(quantity));
 
   const difference =
     snapshot && validQuantity
-      ? quantity - snapshot.quantity
+      ? (Math.round(quantity * 1000) - Math.round(snapshot.quantity * 1000)) /
+        1000
       : null;
 
   function close() {
@@ -276,31 +252,40 @@ function NewAdjustment({
     }
   }
 
-  function chooseMaterial(event) {
-    const code = event.target.value;
-
+  async function loadSnapshot(code) {
+    const serial = ++snapshotSerial.current;
+    snapshotAbort.current?.abort();
+    const controller = new AbortController();
+    snapshotAbort.current = controller;
     setMaterialCode(code);
     setPhysicalQuantity("");
     setErrors({});
     setSnapshot(null);
-
     if (!code) {
+      setSnapshotLoading(false);
       return;
     }
-
+    setSnapshotLoading(true);
     try {
-      setSnapshot(getSnapshot(code));
+      const current = await getSnapshot(code, { signal: controller.signal });
+      if (!controller.signal.aborted && serial === snapshotSerial.current)
+        setSnapshot(current);
     } catch (error) {
-      setErrors({
-        material: error.message,
-      });
+      if (error.name !== "AbortError" && serial === snapshotSerial.current)
+        setErrors({ material: error.message });
+    } finally {
+      if (!controller.signal.aborted && serial === snapshotSerial.current)
+        setSnapshotLoading(false);
     }
   }
+  function chooseMaterial(event) {
+    loadSnapshot(event.target.value);
+  }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
 
-    if (submitting.current) {
+    if (submitting.current || blocked || snapshotLoading) {
       return;
     }
 
@@ -312,18 +297,15 @@ function NewAdjustment({
 
     if (!validQuantity) {
       next.quantity =
-        "Physical quantity must be zero or greater.";
+        "Enter zero or a positive quantity with at most three decimal places.";
     } else if (difference === 0) {
-      next.quantity =
-        "The quantities match. No adjustment is needed.";
+      next.quantity = "The quantities match. No adjustment is needed.";
     }
 
     if (!reason.trim()) {
-      next.reason =
-        "Please enter a reason for this adjustment.";
+      next.reason = "Please enter a reason for this adjustment.";
     } else if (reason.trim().length > 500) {
-      next.reason =
-        "Reason cannot exceed 500 characters.";
+      next.reason = "Reason cannot exceed 500 characters.";
     }
 
     setErrors(next);
@@ -336,18 +318,16 @@ function NewAdjustment({
     setSaving(true);
 
     try {
-      onSubmit({
+      await onSubmit({
         materialCode,
         physicalQuantity,
         reason,
         systemQuantity: snapshot.quantity,
-        movementSignature: snapshot.movementSignature,
+        stockVersion: snapshot.version,
       });
     } catch (error) {
       setErrors({
-        general:
-          error.message ||
-          "Could not save the request.",
+        general: error.message || "Could not save the request.",
       });
 
       submitting.current = false;
@@ -357,10 +337,7 @@ function NewAdjustment({
 
   const errorFor = (field) =>
     errors[field] && (
-      <p
-        role="alert"
-        className="mt-2 text-[12px] text-red-600"
-      >
+      <p role="alert" className="mt-2 text-[12px] text-red-600">
         {errors[field]}
       </p>
     );
@@ -373,17 +350,13 @@ function NewAdjustment({
     >
       <form onSubmit={submit} noValidate>
         <fieldset
-          disabled={saving}
+          disabled={saving || blocked}
           className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2"
         >
           {/* Material */}
           <div>
-            <label
-              htmlFor="adjustment-material"
-              className={labelClass}
-            >
-              Material{" "}
-              <span className="text-red-600">*</span>
+            <label htmlFor="adjustment-material" className={labelClass}>
+              Material <span className="text-red-600">*</span>
             </label>
 
             <select
@@ -397,31 +370,39 @@ function NewAdjustment({
               <option value="">Select Material</option>
 
               {materials.map((material) => (
-                <option
-                  key={material.code}
-                  value={material.code}
-                >
+                <option key={material.code} value={material.code}>
                   {material.code} - {material.name}
                 </option>
               ))}
             </select>
 
+            {snapshotLoading && (
+              <p role="status" className="mt-2 text-[12px] text-blue-700">
+                Loading current system quantity…
+              </p>
+            )}
+            {materialCode && (
+              <button
+                type="button"
+                disabled={saving || blocked || snapshotLoading}
+                onClick={() => loadSnapshot(materialCode)}
+                className="mt-2 rounded-md bg-[#EAF2FE] px-3 py-2 text-[12px] text-blue-700 disabled:opacity-40"
+              >
+                Reload system quantity
+              </button>
+            )}
             {errorFor("material")}
 
             {!materials.length && (
               <p className="mt-2 text-[12px] text-amber-700">
-                No active material stock records exist at
-                your location.
+                No active material stock records exist at your location.
               </p>
             )}
           </div>
 
           {/* Location */}
           <div>
-            <label
-              htmlFor="adjustment-location"
-              className={labelClass}
-            >
+            <label htmlFor="adjustment-location" className={labelClass}>
               Storage Location
             </label>
 
@@ -440,10 +421,7 @@ function NewAdjustment({
           {/* Quantities */}
           <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-[1fr_1fr_100px]">
             <div>
-              <label
-                htmlFor="adjustment-system"
-                className={labelClass}
-              >
+              <label htmlFor="adjustment-system" className={labelClass}>
                 System Quantity
               </label>
 
@@ -451,21 +429,13 @@ function NewAdjustment({
                 id="adjustment-system"
                 className={readonlyClass}
                 readOnly
-                value={
-                  snapshot
-                    ? formatNumber(snapshot.quantity)
-                    : "-"
-                }
+                value={snapshot ? formatNumber(snapshot.quantity) : "-"}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="adjustment-physical"
-                className={labelClass}
-              >
-                Physical Quantity{" "}
-                <span className="text-red-600">*</span>
+              <label htmlFor="adjustment-physical" className={labelClass}>
+                Physical Quantity <span className="text-red-600">*</span>
               </label>
 
               <input
@@ -473,7 +443,8 @@ function NewAdjustment({
                 className={inputClass}
                 type="number"
                 min="0"
-                step="any"
+                step="0.001"
+                max="999999999.999"
                 placeholder="Enter actual quantity"
                 value={physicalQuantity}
                 onChange={(event) => {
@@ -493,10 +464,7 @@ function NewAdjustment({
             </div>
 
             <div>
-              <label
-                htmlFor="adjustment-unit"
-                className={labelClass}
-              >
+              <label htmlFor="adjustment-unit" className={labelClass}>
                 Unit
               </label>
 
@@ -562,12 +530,8 @@ function NewAdjustment({
 
           {/* Reason */}
           <div className="sm:col-span-2">
-            <label
-              htmlFor="adjustment-reason"
-              className={labelClass}
-            >
-              Reason{" "}
-              <span className="text-red-600">*</span>
+            <label htmlFor="adjustment-reason" className={labelClass}>
+              Reason <span className="text-red-600">*</span>
             </label>
 
             <div className="relative">
@@ -603,10 +567,7 @@ function NewAdjustment({
         <div className="mt-4 flex items-start gap-2 rounded-lg bg-blue-50 px-4 py-3 text-[12px] text-blue-700">
           <Icon className="text-[18px]">info</Icon>
 
-          <p>
-            Stock will change only after administrator
-            approval.
-          </p>
+          <p>Stock will change only after administrator approval.</p>
         </div>
 
         {errors.general && (
@@ -630,7 +591,13 @@ function NewAdjustment({
 
           <button
             type="submit"
-            disabled={saving || !materials.length}
+            disabled={
+              saving ||
+              blocked ||
+              snapshotLoading ||
+              !snapshot ||
+              !materials.length
+            }
             className="flex h-[44px] items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-6 text-[13px] font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Icon className="text-[20px]">send</Icon>
@@ -644,30 +611,14 @@ function NewAdjustment({
 }
 
 // View request popup
-function ViewAdjustment({
-  request,
-  location,
-  onClose,
-}) {
+function ViewAdjustment({ request, location, onClose }) {
   const fields = [
     ["Request ID", request.id],
-    [
-      "Status",
-      <StatusBadge key="status" status={request.status} />,
-    ],
-    [
-      "Storage Location",
-      `${location.code} - ${location.name}`,
-    ],
+    ["Status", <StatusBadge key="status" status={request.status} />],
+    ["Storage Location", `${location.code} - ${location.name}`],
     ["Submitted", formatDate(request.submittedDate)],
-    [
-      "Material",
-      `${request.materialCode} - ${request.materialName}`,
-    ],
-    [
-      "Requested By",
-      request.requestedByName || request.requestedBy,
-    ],
+    ["Material", `${request.materialCode} - ${request.materialName}`],
+    ["Requested By", request.requestedByName || request.requestedBy],
     [
       "System Quantity at Submission",
       `${formatNumber(request.systemQuantity)} ${request.unit}`,
@@ -690,9 +641,7 @@ function ViewAdjustment({
             key={label}
             className="rounded-lg border border-[var(--border)] p-3"
           >
-            <p className="text-[12px] text-[var(--secondary)]">
-              {label}
-            </p>
+            <p className="text-[12px] text-[var(--secondary)]">{label}</p>
 
             <div className="mt-1 break-words text-[13px] font-medium text-[var(--dark)]">
               {value}
@@ -708,9 +657,7 @@ function ViewAdjustment({
 
         <p
           className={`mt-1 text-[24px] font-semibold ${
-            request.difference < 0
-              ? "text-red-600"
-              : "text-green-600"
+            request.difference < 0 ? "text-red-600" : "text-green-600"
           }`}
         >
           {signed(request.difference)} {request.unit}
@@ -718,9 +665,7 @@ function ViewAdjustment({
       </div>
 
       <div className="mt-4 rounded-lg border border-[var(--border)] p-4">
-        <p className="text-[12px] text-[var(--secondary)]">
-          Reason
-        </p>
+        <p className="text-[12px] text-[var(--secondary)]">Reason</p>
 
         <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-6 text-[var(--dark)]">
           {request.reason}
@@ -729,8 +674,7 @@ function ViewAdjustment({
 
       {request.status === "PENDING" && (
         <p className="mt-4 rounded-lg bg-amber-50 p-3 text-[13px] text-amber-700">
-          Awaiting administrator approval. This request
-          has not changed stock.
+          Awaiting administrator approval. This request has not changed stock.
         </p>
       )}
 
@@ -738,21 +682,16 @@ function ViewAdjustment({
         <div className="mt-4 rounded-lg bg-blue-50 p-4 text-[13px] text-[var(--dark)]">
           <p>
             {LABELS[request.status]} by{" "}
-            {request.reviewedByName ||
-              request.reviewedBy ||
-              "Administrator"}
+            {request.reviewedByName || request.reviewedBy || "Administrator"}
             {request.reviewedAt
-              ? ` on ${new Date(
-                  request.reviewedAt
-                ).toLocaleString("en-GB")}`
+              ? ` on ${new Date(request.reviewedAt).toLocaleString("en-GB")}`
               : ""}
             .
           </p>
 
           {request.rejectionReason && (
             <p className="mt-2 whitespace-pre-wrap break-words">
-              <strong>Rejection reason:</strong>{" "}
-              {request.rejectionReason}
+              <strong>Rejection reason:</strong> {request.rejectionReason}
             </p>
           )}
         </div>
@@ -774,14 +713,30 @@ function ViewAdjustment({
 // Main page
 export default function StockAdjustment() {
   const { loggedUser } = useUsers();
-  const { locations, materials } = useInventory();
-  const { warehouseStock } = useWarehouseStock();
+  const {
+    locations,
+    materials,
+    locationsLoading,
+    locationsError,
+    refreshLocations,
+    materialsLoading,
+    materialsError,
+    refreshMaterials,
+  } = useInventory();
+  const { warehouseStock, stockLoading, stockError, refreshStock } =
+    useWarehouseStock();
 
   const {
     adjustmentRequests,
     getStockSnapshot,
     submitAdjustmentRequest,
     storageError,
+    adjustmentsLoading,
+    refreshAdjustments,
+    pendingOperation,
+    pendingError,
+    operationSaving,
+    retryPendingOperation,
   } = useStockAdjustments();
 
   const [filters, setFilters] = useState({
@@ -796,17 +751,18 @@ export default function StockAdjustment() {
   const [newOpen, setNewOpen] = useState(false);
   const [viewId, setViewId] = useState(null);
   const [success, setSuccess] = useState("");
+  const [page, setPage] = useState(1);
+  const [retryError, setRetryError] = useState("");
 
   const location = (locations ?? []).find(
-    (item) => item.code === loggedUser?.assignedLocation
+    (item) => item.code === loggedUser?.assignedLocation,
   );
 
   const allowed =
-    loggedUser?.role === "STORE_MANAGER" &&
-    Boolean(loggedUser.id && location);
+    loggedUser?.role === "STORE_MANAGER" && Boolean(loggedUser.id && location);
 
-  // Only active registered materials with a stock record
-  // at the manager's assigned location.
+  // Only active registered materials with a stock record*
+  // at the manager's assigned location.*
   const materialOptions = useMemo(() => {
     if (!allowed) {
       return [];
@@ -814,16 +770,12 @@ export default function StockAdjustment() {
 
     return (materials ?? [])
       .map((item) => ({
-        code: String(
-          item.code ?? item.materialCode ?? ""
-        ),
-        name: String(
-          item.name ?? item.materialName ?? ""
-        ),
+        code: String(item.code ?? item.materialCode ?? ""),
+        name: String(item.name ?? item.materialName ?? ""),
         active:
           item.isActive !== false &&
           !["inactive", "disabled"].includes(
-            String(item.status ?? "").toLowerCase()
+            String(item.status ?? "").toLowerCase(),
           ),
       }))
       .filter(
@@ -833,15 +785,14 @@ export default function StockAdjustment() {
           item.name &&
           warehouseStock.some(
             (stock) =>
-              stock.locationCode ===
-                loggedUser.assignedLocation &&
-              stock.materialCode === item.code
-          )
+              stock.locationCode === loggedUser.assignedLocation &&
+              stock.materialCode === item.code,
+          ),
       )
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [allowed, loggedUser, materials, warehouseStock]);
 
-  // This Store Manager's own adjustment requests.
+  // This Store Manager's own adjustment requests.*
   const myRequests = useMemo(() => {
     if (!allowed) {
       return [];
@@ -851,13 +802,11 @@ export default function StockAdjustment() {
       .filter(
         (request) =>
           request.requestedBy === loggedUser.id &&
-          request.locationCode ===
-            loggedUser.assignedLocation
+          request.locationCode === loggedUser.assignedLocation,
       )
       .sort(
         (a, b) =>
-          b.createdAt.localeCompare(a.createdAt) ||
-          b.id.localeCompare(a.id)
+          b.createdAt.localeCompare(a.createdAt) || b.sequence - a.sequence,
       );
   }, [adjustmentRequests, allowed, loggedUser]);
 
@@ -871,29 +820,19 @@ export default function StockAdjustment() {
         request.materialName.toLowerCase().includes(query);
 
       const matchesStatus =
-        applied.status === "ALL" ||
-        request.status === applied.status;
+        applied.status === "ALL" || request.status === applied.status;
 
       const matchesFrom =
-        !applied.fromDate ||
-        request.submittedDate >= applied.fromDate;
+        !applied.fromDate || request.submittedDate >= applied.fromDate;
 
       const matchesTo =
-        !applied.toDate ||
-        request.submittedDate <= applied.toDate;
+        !applied.toDate || request.submittedDate <= applied.toDate;
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesFrom &&
-        matchesTo
-      );
+      return matchesSearch && matchesStatus && matchesFrom && matchesTo;
     });
   }, [myRequests, applied]);
 
-  const selected = myRequests.find(
-    (request) => request.id === viewId
-  );
+  const selected = myRequests.find((request) => request.id === viewId);
 
   function changeFilter(event) {
     const { name, value } = event.target;
@@ -909,6 +848,7 @@ export default function StockAdjustment() {
   function resetFilters() {
     setFilters({ ...EMPTY_FILTERS });
     setApplied({ ...EMPTY_FILTERS });
+    setPage(1);
     setFilterError("");
   }
 
@@ -928,27 +868,70 @@ export default function StockAdjustment() {
       filters.toDate &&
       filters.fromDate > filters.toDate
     ) {
-      setFilterError(
-        "Submitted From cannot be later than Submitted To."
-      );
+      setFilterError("Submitted From cannot be later than Submitted To.");
       return;
     }
 
     setFilterError("");
     setApplied({ ...filters });
+    setPage(1);
   }
 
-  function submit(form) {
-    const request = submitAdjustmentRequest(form);
+  async function submit(form) {
+    let request;
+    try {
+      request = await submitAdjustmentRequest(form);
+    } catch (error) {
+      if (error.requestPending) {
+        setNewOpen(false);
+        return;
+      }
+      throw error;
+    }
 
     setNewOpen(false);
     resetFilters();
 
     setSuccess(
-      `${request.id} submitted successfully. Status: Pending. Stock has not changed.`
+      `${request.id} submitted successfully. Status: Pending. Stock has not changed.`,
     );
   }
 
+  const pages = Math.max(1, Math.ceil(rows.length / 50));
+  const currentPage = Math.min(page, pages);
+  const pageRows = rows.slice((currentPage - 1) * 50, currentPage * 50);
+  const retrySaved = async () => {
+    if (operationSaving) return;
+    setRetryError("");
+    setSuccess("");
+    try {
+      const request = await retryPendingOperation();
+      setSuccess(
+        `${request.id} confirmed. Status: ${request.status.toLowerCase()}.`,
+      );
+    } catch (error) {
+      setRetryError(error.message);
+    }
+  };
+  if (
+    loggedUser?.role === "STORE_MANAGER" &&
+    !location &&
+    (locationsLoading || locationsError)
+  )
+    return (
+      <StoreManagerLayout>
+        <div className="rounded-xl bg-white p-6">
+          <p>{locationsLoading ? "Loading your location…" : locationsError}</p>
+          <button
+            type="button"
+            onClick={refreshLocations}
+            className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+          >
+            Retry location
+          </button>
+        </div>
+      </StoreManagerLayout>
+    );
   if (!allowed) {
     return (
       <StoreManagerLayout>
@@ -960,8 +943,8 @@ export default function StockAdjustment() {
           </h1>
 
           <p className="mt-2 text-[14px] text-[var(--secondary)]">
-            Sign in as a Store Manager with a valid assigned
-            location to request stock adjustments.
+            Sign in as a Store Manager with a valid assigned location to request
+            stock adjustments.
           </p>
         </div>
       </StoreManagerLayout>
@@ -979,16 +962,13 @@ export default function StockAdjustment() {
             </h1>
 
             <p className="mt-1 text-[14px] text-[var(--secondary)]">
-              Track stock corrections submitted for
-              administrator approval.
+              Track stock corrections submitted for administrator approval.
             </p>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3 rounded-xl border border-[#E5EDFA] bg-[#EAF2FE] px-4 py-3">
-              <Icon className="text-[25px] text-[#315B91]">
-                location_on
-              </Icon>
+              <Icon className="text-[25px] text-[#315B91]">location_on</Icon>
 
               <div className="border-l border-[#C4D6F1] pl-3">
                 <p className="text-[11px] text-[var(--secondary)]">
@@ -1003,7 +983,17 @@ export default function StockAdjustment() {
 
             <button
               type="button"
-              disabled={Boolean(storageError)}
+              disabled={
+                Boolean(storageError) ||
+                adjustmentsLoading ||
+                operationSaving ||
+                Boolean(pendingOperation) ||
+                Boolean(pendingError) ||
+                stockLoading ||
+                Boolean(stockError) ||
+                materialsLoading ||
+                Boolean(materialsError)
+              }
               onClick={() => {
                 setSuccess("");
                 setNewOpen(true);
@@ -1035,15 +1025,77 @@ export default function StockAdjustment() {
           </div>
         )}
 
+        {adjustmentsLoading && (
+          <p role="status" className="mt-4 text-[13px] text-[var(--secondary)]">
+            Refreshing adjustment requests and stock checks…
+          </p>
+        )}
         {storageError && (
-          <p
+          <div
             role="alert"
             className="mt-5 rounded-lg bg-red-50 p-4 text-[13px] text-red-700"
           >
-            {storageError}
-          </p>
+            <p>{storageError} Previously loaded data may be out of date.</p>
+            <button
+              type="button"
+              onClick={refreshAdjustments}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+            >
+              Retry loading
+            </button>
+          </div>
+        )}
+        {(pendingOperation || pendingError) && (
+          <div
+            role="alert"
+            className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900"
+          >
+            <p className="font-semibold">
+              Saved adjustment operation needs confirmation
+            </p>
+            <p className="mt-2">
+              {pendingError ||
+                "Resolve the saved operation before entering another request or decision."}
+            </p>
+            {pendingOperation && (
+              <>
+                <p className="mt-2">
+                  {pendingOperation.kind === "SUBMIT"
+                    ? `${pendingOperation.body.materialCode} · counted ${pendingOperation.body.physicalQuantity}`
+                    : `${pendingOperation.targetId} · ${pendingOperation.body.status}`}
+                </p>
+                <button
+                  type="button"
+                  disabled={operationSaving}
+                  onClick={retrySaved}
+                  className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+                >
+                  {operationSaving ? "Confirming…" : "Retry saved operation"}
+                </button>
+              </>
+            )}
+            {retryError && <p className="mt-3 text-red-700">{retryError}</p>}
+          </div>
         )}
 
+        {(stockError || materialsError) && (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+          >
+            <p>{stockError || materialsError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                refreshStock();
+                refreshMaterials();
+              }}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+            >
+              Refresh stock and materials
+            </button>
+          </div>
+        )}
         {/* Filters */}
         <form
           onSubmit={search}
@@ -1051,10 +1103,7 @@ export default function StockAdjustment() {
         >
           <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 2xl:grid-cols-[minmax(220px,1.7fr)_minmax(140px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto]">
             <div>
-              <label
-                htmlFor="adj-search"
-                className={labelClass}
-              >
+              <label htmlFor="adj-search" className={labelClass}>
                 Material Code / Name
               </label>
 
@@ -1076,10 +1125,7 @@ export default function StockAdjustment() {
             </div>
 
             <div>
-              <label
-                htmlFor="adj-status"
-                className={labelClass}
-              >
+              <label htmlFor="adj-status" className={labelClass}>
                 Status
               </label>
 
@@ -1099,10 +1145,7 @@ export default function StockAdjustment() {
             </div>
 
             <div>
-              <label
-                htmlFor="adj-from"
-                className={labelClass}
-              >
+              <label htmlFor="adj-from" className={labelClass}>
                 Submitted From
               </label>
 
@@ -1117,10 +1160,7 @@ export default function StockAdjustment() {
             </div>
 
             <div>
-              <label
-                htmlFor="adj-to"
-                className={labelClass}
-              >
+              <label htmlFor="adj-to" className={labelClass}>
                 Submitted To
               </label>
 
@@ -1153,10 +1193,7 @@ export default function StockAdjustment() {
           </div>
 
           {filterError && (
-            <p
-              role="alert"
-              className="mt-3 text-[13px] text-red-600"
-            >
+            <p role="alert" className="mt-3 text-[13px] text-red-600">
               {filterError}
             </p>
           )}
@@ -1173,8 +1210,7 @@ export default function StockAdjustment() {
               aria-live="polite"
               className="rounded-full bg-[#EAF2FE] px-3 py-1 text-[12px] font-medium text-[var(--dark)]"
             >
-              {rows.length}{" "}
-              {rows.length === 1 ? "Request" : "Requests"}
+              {rows.length} {rows.length === 1 ? "Request" : "Requests"}
             </span>
           </div>
 
@@ -1204,7 +1240,7 @@ export default function StockAdjustment() {
               </thead>
 
               <tbody>
-                {rows.map((request) => (
+                {pageRows.map((request) => (
                   <tr
                     key={request.id}
                     className="border-b border-[var(--border)] hover:bg-[#F8FAFD]"
@@ -1228,13 +1264,11 @@ export default function StockAdjustment() {
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                      {formatNumber(request.systemQuantity)}{" "}
-                      {request.unit}
+                      {formatNumber(request.systemQuantity)} {request.unit}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                      {formatNumber(request.physicalQuantity)}{" "}
-                      {request.unit}
+                      {formatNumber(request.physicalQuantity)} {request.unit}
                     </td>
 
                     <td
@@ -1244,8 +1278,7 @@ export default function StockAdjustment() {
                           : "text-green-600"
                       }`}
                     >
-                      {signed(request.difference)}{" "}
-                      {request.unit}
+                      {signed(request.difference)} {request.unit}
                     </td>
 
                     <td className="px-4 py-4">
@@ -1259,9 +1292,7 @@ export default function StockAdjustment() {
                         onClick={() => setViewId(request.id)}
                         className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-[12px] font-medium text-blue-600 hover:bg-blue-50"
                       >
-                        <Icon className="text-[18px]">
-                          visibility
-                        </Icon>
+                        <Icon className="text-[18px]">visibility</Icon>
                         View
                       </button>
                     </td>
@@ -1270,10 +1301,7 @@ export default function StockAdjustment() {
 
                 {!rows.length && (
                   <tr>
-                    <td
-                      colSpan={8}
-                      className="px-4 py-14 text-center"
-                    >
+                    <td colSpan={8} className="px-4 py-14 text-center">
                       <Icon className="text-[40px] text-[#A8B7CC]">
                         inventory
                       </Icon>
@@ -1302,9 +1330,30 @@ export default function StockAdjustment() {
 
           <p className="mt-4 text-[12px] text-[var(--secondary)]">
             {rows.length
-              ? `Showing 1–${rows.length} of ${rows.length} matching requests.`
+              ? `Showing ${(currentPage - 1) * 50 + 1}–${Math.min(currentPage * 50, rows.length)} of ${rows.length} matching requests.`
               : "Showing 0 requests."}
           </p>
+          <div className="mt-4 flex items-center justify-end gap-3 text-[13px] text-[var(--secondary)]">
+            <button
+              type="button"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+              className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span>
+              Page {currentPage} of {pages}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage === pages}
+              onClick={() => setPage(currentPage + 1)}
+              className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
         </section>
       </div>
 
@@ -1316,6 +1365,11 @@ export default function StockAdjustment() {
           materials={materialOptions}
           getSnapshot={getStockSnapshot}
           onSubmit={submit}
+          blocked={
+            operationSaving ||
+            Boolean(pendingOperation) ||
+            Boolean(pendingError)
+          }
           onClose={() => setNewOpen(false)}
         />
       )}

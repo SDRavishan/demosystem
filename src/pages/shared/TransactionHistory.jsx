@@ -387,7 +387,16 @@ function TransactionHistory({ Layout, assignedLocation = null }) {
 
                     <td className={cellClass}>{transaction.locationCode}</td>
 
-                    <td className={cellClass}>{transaction.quantity}</td>
+                    <td
+                      className={`${cellClass} ${transaction.type === "ADJUSTMENT" ? (transaction.adjustmentDirection === "DECREASE" ? "!text-red-600" : "!text-green-600") : ""}`}
+                    >
+                      {transaction.type === "ADJUSTMENT"
+                        ? transaction.adjustmentDirection === "DECREASE"
+                          ? "−"
+                          : "+"
+                        : ""}
+                      {transaction.quantity}
+                    </td>
 
                     <td className={cellClass}>{transaction.unit}</td>
                   </tr>

@@ -19,9 +19,12 @@ import {
 const WarehouseStockContext = createContext(null);
 const EMPTY = [];
 const LEGACY_MESSAGE =
-  "Stock adjustments and transfers are temporarily unavailable while their backend is connected. Existing browser data has not been deleted or imported.";
+  "Stock transfers are temporarily unavailable while their backend is connected. Existing browser data has not been deleted or imported.";
 function unavailable() {
   throw new Error(LEGACY_MESSAGE);
+}
+function adjustmentUnavailable() {
+  throw new Error("Use StockAdjustmentContext for adjustment actions.");
 }
 
 export function WarehouseStockProvider({ children }) {
@@ -165,6 +168,11 @@ function StockSession({ user, children }) {
     };
   }, [refreshStock, refreshTransactions]);
 
+  async function notifyStockChanged() {
+    channel.current?.postMessage("changed");
+    window.dispatchEvent(new Event("inventory:stock-changed"));
+    await Promise.all([refreshStock(), refreshTransactions()]);
+  }
   async function sendPending(pending) {
     if (savingRef.current)
       throw new Error("A stock transaction is already being saved.");
@@ -204,9 +212,7 @@ function StockSession({ user, children }) {
       if (alive.current) {
         setPending(null);
         setPendingError("");
-        channel.current?.postMessage("changed");
-        window.dispatchEvent(new Event("inventory:stock-changed"));
-        await Promise.all([refreshStock(), refreshTransactions()]);
+        await notifyStockChanged();
       }
       return result;
     } catch (error) {
@@ -299,6 +305,7 @@ function StockSession({ user, children }) {
         historyError,
         refreshStock,
         refreshTransactions,
+        notifyStockChanged,
         transactionSaving,
         pendingTransaction,
         pendingError,
@@ -317,13 +324,13 @@ function StockSession({ user, children }) {
         storageError: LEGACY_MESSAGE,
         getStockSnapshot,
         addTransaction: unavailable,
-        submitAdjustmentRequest: unavailable,
+        submitAdjustmentRequest: adjustmentUnavailable,
         getAdjustmentReview: () => ({
           canApprove: false,
           currentQuantity: null,
-          blockReason: LEGACY_MESSAGE,
+          blockReason: "Use StockAdjustmentContext for adjustment review.",
         }),
-        reviewAdjustmentRequest: unavailable,
+        reviewAdjustmentRequest: adjustmentUnavailable,
         sendStockTransfer: unavailable,
         confirmStockTransfer: unavailable,
         reportStockTransferIssue: unavailable,
