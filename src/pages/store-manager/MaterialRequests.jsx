@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import StoreManagerLayout from "../../layouts/StoreManagerLayout";
 
@@ -31,8 +26,7 @@ const statusStyles = {
   REJECTED: "bg-red-50 text-red-600",
 };
 
-const labelClass =
-  "mb-2 block text-[13px] font-medium text-[var(--dark)]";
+const labelClass = "mb-2 block text-[13px] font-medium text-[var(--dark)]";
 
 const inputClass =
   "h-[46px] w-full rounded-lg border border-[var(--border)] " +
@@ -50,41 +44,29 @@ function Icon({ children, className = "" }) {
   );
 }
 
-function localDateString(value) {
-  const date = new Date(value);
-
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+function localDateString(value = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
 }
 
 function formatDate(value) {
-  return value
-    ? value.split("-").reverse().join("/")
-    : "-";
+  return value ? value.split("-").reverse().join("/") : "-";
 }
 
 function getStatusLabel(status) {
-  return (
-    STATUSES.find(
-      (item) => item.value === status
-    )?.label || status
-  );
+  return STATUSES.find((item) => item.value === status)?.label || status;
 }
 
 function isValidDate(value) {
-  if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value)
-  ) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return false;
   }
 
-  const [year, month, day] = value
-    .split("-")
-    .map(Number);
+  const [year, month, day] = value.split("-").map(Number);
 
   const date = new Date(0);
 
@@ -99,25 +81,15 @@ function isValidDate(value) {
 }
 
 function validateFilters(filters) {
-  if (
-    filters.fromDate &&
-    !isValidDate(filters.fromDate)
-  ) {
+  if (filters.fromDate && !isValidDate(filters.fromDate)) {
     return "Please select a valid From date.";
   }
 
-  if (
-    filters.toDate &&
-    !isValidDate(filters.toDate)
-  ) {
+  if (filters.toDate && !isValidDate(filters.toDate)) {
     return "Please select a valid To date.";
   }
 
-  if (
-    filters.fromDate &&
-    filters.toDate &&
-    filters.fromDate > filters.toDate
-  ) {
+  if (filters.fromDate && filters.toDate && filters.fromDate > filters.toDate) {
     return "Submitted From cannot be later than Submitted To.";
   }
 
@@ -128,8 +100,7 @@ function StatusBadge({ status }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium ${
-        statusStyles[status] ||
-        "bg-gray-100 text-gray-700"
+        statusStyles[status] || "bg-gray-100 text-gray-700"
       }`}
     >
       {getStatusLabel(status)}
@@ -140,9 +111,7 @@ function StatusBadge({ status }) {
 function DetailField({ label, children }) {
   return (
     <div className="rounded-lg border border-[var(--border)] px-4 py-3">
-      <p className="text-[12px] text-[var(--secondary)]">
-        {label}
-      </p>
+      <p className="text-[12px] text-[var(--secondary)]">{label}</p>
 
       <p className="mt-1 break-words text-[14px] font-medium text-[var(--dark)]">
         {children}
@@ -157,6 +126,7 @@ function RequestDetailsModal({
   location,
   onClose,
   onDecision,
+  reviewBlocked,
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -164,28 +134,20 @@ function RequestDetailsModal({
   const dialogRef = useRef(null);
   const submitting = useRef(false);
 
-  const canReview =
-    request.status === "PENDING";
+  const canReview = request.status === "PENDING";
 
   useEffect(() => {
     const opener = document.activeElement;
-    const oldOverflow =
-      document.body.style.overflow;
+    const oldOverflow = document.body.style.overflow;
 
     document.body.style.overflow = "hidden";
 
-    dialogRef.current
-      ?.querySelector("button")
-      ?.focus();
+    dialogRef.current?.querySelector("button")?.focus();
 
     return () => {
-      document.body.style.overflow =
-        oldOverflow;
+      document.body.style.overflow = oldOverflow;
 
-      if (
-        opener instanceof HTMLElement &&
-        opener.isConnected
-      ) {
+      if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus();
       }
     };
@@ -209,36 +171,24 @@ function RequestDetailsModal({
 
     const controls = [
       ...dialogRef.current.querySelectorAll(
-        "button:not(:disabled), [tabindex='0']"
+        "button:not(:disabled), [tabindex='0']",
       ),
-    ].filter(
-      (element) =>
-        element.getClientRects().length
-    );
+    ].filter((element) => element.getClientRects().length);
 
     const first = controls[0];
     const last = controls[controls.length - 1];
 
-    if (
-      event.shiftKey &&
-      document.activeElement === first
-    ) {
+    if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last?.focus();
-    } else if (
-      !event.shiftKey &&
-      document.activeElement === last
-    ) {
+    } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault();
       first?.focus();
     }
   };
 
-  const handleDecision = (status) => {
-    if (
-      submitting.current ||
-      !canReview
-    ) {
+  const handleDecision = async (status) => {
+    if (submitting.current || !canReview || reviewBlocked) {
       return;
     }
 
@@ -247,12 +197,9 @@ function RequestDetailsModal({
     setError("");
 
     try {
-      onDecision(request.id, status);
+      await onDecision(request.id, status);
     } catch (err) {
-      setError(
-        err?.message ||
-          "Could not update the request."
-      );
+      setError(err?.message || "Could not update the request.");
 
       submitting.current = false;
       setSaving(false);
@@ -263,9 +210,7 @@ function RequestDetailsModal({
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#082332]/45 p-4 sm:p-6"
       onClick={(event) => {
-        if (
-          event.target === event.currentTarget
-        ) {
+        if (event.target === event.currentTarget) {
           closeModal();
         }
       }}
@@ -282,9 +227,7 @@ function RequestDetailsModal({
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-blue-50">
-              <Icon className="text-[28px] text-blue-600">
-                description
-              </Icon>
+              <Icon className="text-[28px] text-blue-600">description</Icon>
             </div>
 
             <div>
@@ -308,9 +251,7 @@ function RequestDetailsModal({
             aria-label="Close request details"
             className="rounded-md p-1 text-[var(--secondary)] hover:bg-[#F4F8FC]"
           >
-            <Icon className="text-[24px]">
-              close
-            </Icon>
+            <Icon className="text-[24px]">close</Icon>
           </button>
         </div>
 
@@ -321,8 +262,7 @@ function RequestDetailsModal({
         {/* DETAILS */}
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DetailField label="Requested By">
-            {request.requestedByName ||
-              request.requestedBy}
+            {request.requestedByName || request.requestedBy}
           </DetailField>
 
           <DetailField label="Storage Location">
@@ -331,10 +271,7 @@ function RequestDetailsModal({
 
           <DetailField label="Submitted On">
             {formatDate(
-              request.submittedDate ||
-                localDateString(
-                  request.createdAt
-                )
+              request.submittedDate || localDateString(request.createdAt),
             )}
           </DetailField>
 
@@ -343,8 +280,7 @@ function RequestDetailsModal({
           </DetailField>
 
           <DetailField label="Material">
-            {request.materialCode} -{" "}
-            {request.materialName}
+            {request.materialCode} - {request.materialName}
           </DetailField>
 
           <DetailField label="Quantity Requested">
@@ -369,28 +305,20 @@ function RequestDetailsModal({
             <p className="text-[13px] text-[var(--secondary)]">
               {getStatusLabel(request.status)} by{" "}
               <strong className="font-medium text-[var(--dark)]">
-                {request.reviewedByName ||
-                  request.reviewedBy}
-              </strong>
-              {" "}on{" "}
-              {formatDate(
-                localDateString(
-                  request.reviewedAt
-                )
-              )}
-              .
+                {request.reviewedByName || request.reviewedBy}
+              </strong>{" "}
+              on {formatDate(localDateString(request.reviewedAt))}.
             </p>
           </div>
         )}
 
         <div className="mt-4 flex items-start gap-2 text-[12px] text-[var(--secondary)]">
-          <Icon className="text-[18px]">
-            info
-          </Icon>
+          <Icon className="text-[18px]">info</Icon>
 
           <p>
-            Request submitted for your assigned
-            location.
+            Approval updates the request status only. Record a separate Stock
+            Out when materials are physically issued; this approval does not
+            deduct stock.
           </p>
         </div>
 
@@ -418,34 +346,23 @@ function RequestDetailsModal({
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() =>
-                  handleDecision("REJECTED")
-                }
-                disabled={saving}
+                onClick={() => handleDecision("REJECTED")}
+                disabled={saving || reviewBlocked}
                 className="flex h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-red-500 px-5 text-[13px] font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
               >
-                <Icon className="text-[20px]">
-                  close
-                </Icon>
-
+                <Icon className="text-[20px]">close</Icon>
                 Reject
               </button>
 
               <button
                 type="button"
-                onClick={() =>
-                  handleDecision("APPROVED")
-                }
-                disabled={saving}
+                onClick={() => handleDecision("APPROVED")}
+                disabled={saving || reviewBlocked}
                 className="flex h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#16A34A] px-5 text-[13px] font-semibold text-white transition hover:bg-[#15803D] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
               >
-                <Icon className="text-[20px]">
-                  check
-                </Icon>
+                <Icon className="text-[20px]">check</Icon>
 
-                {saving
-                  ? "Saving..."
-                  : "Approve"}
+                {saving ? "Saving..." : "Approve"}
               </button>
             </div>
           )}
@@ -458,143 +375,105 @@ function RequestDetailsModal({
 // MAIN SCREEN
 export default function MaterialRequests() {
   const { loggedUser } = useUsers();
-  const { locations } = useInventory();
+  const { locations, locationsLoading, locationsError, refreshLocations } =
+    useInventory();
 
   const {
     requests,
     updateRequestStatus,
     loadError,
+    requestsLoading,
+    refreshRequests,
+    operationSaving,
+    pendingOperation,
+    pendingError,
+    retryPendingOperation,
   } = useMaterialRequests();
 
   const [filters, setFilters] = useState({
     ...EMPTY_FILTERS,
   });
 
-  const [appliedFilters, setAppliedFilters] =
-    useState({
-      ...EMPTY_FILTERS,
-    });
+  const [appliedFilters, setAppliedFilters] = useState({
+    ...EMPTY_FILTERS,
+  });
 
-  const [filterError, setFilterError] =
-    useState("");
+  const [filterError, setFilterError] = useState("");
 
-  const [selectedRequestId, setSelectedRequestId] =
-    useState(null);
+  const [selectedRequestId, setSelectedRequestId] = useState(null);
 
   const [success, setSuccess] = useState("");
+  const [page, setPage] = useState(1);
+  const [retryError, setRetryError] = useState("");
 
-  const isStoreManager =
-    loggedUser?.role === "STORE_MANAGER";
+  const isStoreManager = loggedUser?.role === "STORE_MANAGER";
 
-  const assignedLocation =
-    loggedUser?.assignedLocation;
+  const assignedLocation = loggedUser?.assignedLocation;
 
   const location = (locations ?? []).find(
-    (item) =>
-      item.code === assignedLocation
+    (item) => item.code === assignedLocation,
   );
 
-  // Only requests addressed to this store location.
+  // Only requests addressed to this store location.*
   const locationRequests = useMemo(() => {
-    if (
-      !isStoreManager ||
-      !loggedUser?.id ||
-      !assignedLocation
-    ) {
+    if (!isStoreManager || !loggedUser?.id || !assignedLocation) {
       return [];
     }
 
     return requests
-      .filter(
-        (request) =>
-          request.locationCode ===
-          assignedLocation
-      )
+      .filter((request) => request.locationCode === assignedLocation)
       .sort(
         (a, b) =>
-          b.createdAt.localeCompare(
-            a.createdAt
-          ) ||
-          b.id.localeCompare(a.id)
+          b.createdAt.localeCompare(a.createdAt) || b.sequence - a.sequence,
       );
-  }, [
-    requests,
-    isStoreManager,
-    loggedUser?.id,
-    assignedLocation,
-  ]);
+  }, [requests, isStoreManager, loggedUser?.id, assignedLocation]);
 
-  // Counts represent all requests for this location.
+  // Counts represent all requests for this location.*
   const counts = useMemo(() => {
     return {
       pending: locationRequests.filter(
-        (request) =>
-          request.status === "PENDING"
+        (request) => request.status === "PENDING",
       ).length,
 
       approved: locationRequests.filter(
-        (request) =>
-          request.status === "APPROVED"
+        (request) => request.status === "APPROVED",
       ).length,
 
       rejected: locationRequests.filter(
-        (request) =>
-          request.status === "REJECTED"
+        (request) => request.status === "REJECTED",
       ).length,
     };
   }, [locationRequests]);
 
   const filteredRequests = useMemo(() => {
-    const query = appliedFilters.search
-      .trim()
-      .toLowerCase();
+    const query = appliedFilters.search.trim().toLowerCase();
 
-    return locationRequests.filter(
-      (request) => {
-        const submittedDate =
-          request.submittedDate ||
-          localDateString(
-            request.createdAt
-          );
+    return locationRequests.filter((request) => {
+      const submittedDate =
+        request.submittedDate || localDateString(request.createdAt);
 
-        const matchesSearch =
-          !query ||
-          String(request.materialCode)
-            .toLowerCase()
-            .includes(query) ||
-          String(request.materialName)
-            .toLowerCase()
-            .includes(query);
+      const matchesSearch =
+        !query ||
+        String(request.materialCode).toLowerCase().includes(query) ||
+        String(request.materialName).toLowerCase().includes(query);
 
-        const matchesStatus =
-          appliedFilters.status === "ALL" ||
-          request.status ===
-            appliedFilters.status;
+      const matchesStatus =
+        appliedFilters.status === "ALL" ||
+        request.status === appliedFilters.status;
 
-        const matchesFromDate =
-          !appliedFilters.fromDate ||
-          submittedDate >=
-            appliedFilters.fromDate;
+      const matchesFromDate =
+        !appliedFilters.fromDate || submittedDate >= appliedFilters.fromDate;
 
-        const matchesToDate =
-          !appliedFilters.toDate ||
-          submittedDate <=
-            appliedFilters.toDate;
+      const matchesToDate =
+        !appliedFilters.toDate || submittedDate <= appliedFilters.toDate;
 
-        return (
-          matchesSearch &&
-          matchesStatus &&
-          matchesFromDate &&
-          matchesToDate
-        );
-      }
-    );
+      return matchesSearch && matchesStatus && matchesFromDate && matchesToDate;
+    });
   }, [locationRequests, appliedFilters]);
 
-  // Resolve selected request only from allowed records.
+  // Resolve selected request only from allowed records.*
   const selectedRequest = locationRequests.find(
-    (request) =>
-      request.id === selectedRequestId
+    (request) => request.id === selectedRequestId,
   );
 
   const handleFilterChange = (event) => {
@@ -620,31 +499,74 @@ export default function MaterialRequests() {
     }
 
     setAppliedFilters({ ...filters });
+    setPage(1);
   };
 
   const clearFilters = () => {
     setFilters({ ...EMPTY_FILTERS });
     setAppliedFilters({ ...EMPTY_FILTERS });
+    setPage(1);
     setFilterError("");
   };
 
-  const handleDecision = (
-    requestId,
-    status
-  ) => {
-    const updated = updateRequestStatus(
-      requestId,
-      status
-    );
-
-    setSelectedRequestId(null);
-
-    setSuccess(
-      `${updated.id} ${getStatusLabel(
-        updated.status
-      ).toLowerCase()} successfully.`
-    );
+  const handleDecision = async (requestId, status) => {
+    try {
+      const updated = await updateRequestStatus(requestId, status);
+      setSelectedRequestId(null);
+      setSuccess(
+        `${updated.id} ${getStatusLabel(updated.status).toLowerCase()} successfully. Stock quantity has not changed.`,
+      );
+    } catch (error) {
+      if (error.requestPending) {
+        setSelectedRequestId(null);
+        return;
+      }
+      throw error;
+    }
   };
+
+  const pages = Math.max(1, Math.ceil(filteredRequests.length / 50));
+  const currentPage = Math.min(page, pages);
+  const pageRows = filteredRequests.slice(
+    (currentPage - 1) * 50,
+    currentPage * 50,
+  );
+  const handleRetryPending = async () => {
+    if (operationSaving) return;
+    setRetryError("");
+    setSuccess("");
+    try {
+      const request = await retryPendingOperation();
+      setSuccess(
+        `${request.id} confirmed. Status: ${request.status.toLowerCase()}.`,
+      );
+    } catch (error) {
+      setRetryError(error.message);
+    }
+  };
+  if (
+    loggedUser?.role === "STORE_MANAGER" &&
+    !location &&
+    (locationsLoading || locationsError)
+  )
+    return (
+      <StoreManagerLayout>
+        <div className="rounded-xl bg-white p-6">
+          <p role="status">
+            {locationsLoading
+              ? "Loading your assigned location…"
+              : locationsError}
+          </p>
+          <button
+            type="button"
+            onClick={refreshLocations}
+            className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-white"
+          >
+            Retry location
+          </button>
+        </div>
+      </StoreManagerLayout>
+    );
 
   if (!isStoreManager || !location) {
     return (
@@ -701,15 +623,12 @@ export default function MaterialRequests() {
             </h1>
 
             <p className="mt-1 text-[14px] text-[var(--secondary)]">
-              Review production material requests
-              for your assigned location.
+              Review production material requests for your assigned location.
             </p>
           </div>
 
           <div className="flex items-center gap-3 self-start rounded-xl border border-[#E5EDFA] bg-[#EAF2FE] px-4 py-3">
-            <Icon className="text-[25px] text-[#315B91]">
-              location_on
-            </Icon>
+            <Icon className="text-[25px] text-[#315B91]">location_on</Icon>
 
             <div className="border-l border-[#C4D6F1] pl-3">
               <p className="text-[11px] text-[var(--secondary)]">
@@ -717,8 +636,7 @@ export default function MaterialRequests() {
               </p>
 
               <p className="text-[13px] font-semibold text-[var(--dark)]">
-                {location.code} -{" "}
-                {location.name}
+                {location.code} - {location.name}
               </p>
             </div>
           </div>
@@ -734,9 +652,7 @@ export default function MaterialRequests() {
               <div
                 className={`flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-xl ${card.iconBg}`}
               >
-                <Icon
-                  className={`text-[32px] ${card.iconColor}`}
-                >
+                <Icon className={`text-[32px] ${card.iconColor}`}>
                   {card.icon}
                 </Icon>
               </div>
@@ -747,9 +663,7 @@ export default function MaterialRequests() {
                 </p>
 
                 <p className="mt-1 text-[30px] font-semibold text-[var(--dark)]">
-                  {loadError
-                    ? "—"
-                    : card.value}
+                  {loadError || requestsLoading ? "—" : card.value}
                 </p>
               </div>
             </div>
@@ -763,9 +677,7 @@ export default function MaterialRequests() {
             className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-[13px] text-green-700"
           >
             <span className="flex items-center gap-2">
-              <Icon className="text-[20px]">
-                check_circle
-              </Icon>
+              <Icon className="text-[20px]">check_circle</Icon>
 
               {success}
             </span>
@@ -776,20 +688,62 @@ export default function MaterialRequests() {
               aria-label="Dismiss success message"
               className="rounded p-1 hover:bg-green-100"
             >
-              <Icon className="text-[18px]">
-                close
-              </Icon>
+              <Icon className="text-[18px]">close</Icon>
             </button>
           </div>
         )}
 
+        {requestsLoading && (
+          <p role="status" className="mt-4 text-[13px] text-[var(--secondary)]">
+            Refreshing material requests…
+          </p>
+        )}
         {loadError && (
-          <p
+          <div
             role="alert"
             className="mt-5 rounded-lg bg-red-50 p-4 text-[13px] text-red-700"
           >
-            {loadError}
-          </p>
+            <p>{loadError} Previously loaded requests may be out of date.</p>
+            <button
+              type="button"
+              onClick={refreshRequests}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+            >
+              Retry loading
+            </button>
+          </div>
+        )}
+        {(pendingOperation || pendingError) && (
+          <div
+            role="alert"
+            className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900"
+          >
+            <p className="font-semibold">
+              Saved request operation needs confirmation
+            </p>
+            <p className="mt-2">
+              {pendingError ||
+                "An earlier operation has not been confirmed. Resolve it before entering another one."}
+            </p>
+            {pendingOperation && (
+              <>
+                <p className="mt-2">
+                  {pendingOperation.kind === "SUBMIT"
+                    ? `New request · ${pendingOperation.body.materialCode} · ${pendingOperation.body.quantity}`
+                    : `${pendingOperation.targetId} · ${pendingOperation.body.status}`}
+                </p>
+                <button
+                  type="button"
+                  disabled={operationSaving}
+                  onClick={handleRetryPending}
+                  className="mt-3 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white disabled:opacity-50"
+                >
+                  {operationSaving ? "Confirming…" : "Retry saved operation"}
+                </button>
+              </>
+            )}
+            {retryError && <p className="mt-3 text-red-700">{retryError}</p>}
+          </div>
         )}
 
         {/* FILTERS */}
@@ -799,10 +753,7 @@ export default function MaterialRequests() {
         >
           <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 2xl:grid-cols-[minmax(220px,1.7fr)_minmax(140px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto]">
             <div>
-              <label
-                htmlFor="store-request-search"
-                className={labelClass}
-              >
+              <label htmlFor="store-request-search" className={labelClass}>
                 Material Code / Name
               </label>
 
@@ -824,10 +775,7 @@ export default function MaterialRequests() {
             </div>
 
             <div>
-              <label
-                htmlFor="store-request-status"
-                className={labelClass}
-              >
+              <label htmlFor="store-request-status" className={labelClass}>
                 Status
               </label>
 
@@ -839,10 +787,7 @@ export default function MaterialRequests() {
                 className={inputClass}
               >
                 {STATUSES.map((status) => (
-                  <option
-                    key={status.value}
-                    value={status.value}
-                  >
+                  <option key={status.value} value={status.value}>
                     {status.label}
                   </option>
                 ))}
@@ -850,10 +795,7 @@ export default function MaterialRequests() {
             </div>
 
             <div>
-              <label
-                htmlFor="store-request-from"
-                className={labelClass}
-              >
+              <label htmlFor="store-request-from" className={labelClass}>
                 Submitted From
               </label>
 
@@ -868,10 +810,7 @@ export default function MaterialRequests() {
             </div>
 
             <div>
-              <label
-                htmlFor="store-request-to"
-                className={labelClass}
-              >
+              <label htmlFor="store-request-to" className={labelClass}>
                 Submitted To
               </label>
 
@@ -904,10 +843,7 @@ export default function MaterialRequests() {
           </div>
 
           {filterError && (
-            <p
-              role="alert"
-              className="mt-3 text-[13px] text-red-600"
-            >
+            <p role="alert" className="mt-3 text-[13px] text-red-600">
               {filterError}
             </p>
           )}
@@ -925,9 +861,7 @@ export default function MaterialRequests() {
               className="rounded-full bg-[#EAF2FE] px-3 py-1 text-[12px] font-medium text-[var(--dark)]"
             >
               {filteredRequests.length}{" "}
-              {filteredRequests.length === 1
-                ? "Request"
-                : "Requests"}
+              {filteredRequests.length === 1 ? "Request" : "Requests"}
             </span>
           </div>
 
@@ -957,96 +891,81 @@ export default function MaterialRequests() {
               </thead>
 
               <tbody>
-                {filteredRequests.map(
-                  (request) => (
-                    <tr
-                      key={request.id}
-                      className="border-b border-[var(--border)] hover:bg-[#F8FAFD]"
-                    >
-                      <td className="whitespace-nowrap px-4 py-4 text-[12px] font-medium text-[var(--dark)]">
-                        {request.id}
-                      </td>
+                {pageRows.map((request) => (
+                  <tr
+                    key={request.id}
+                    className="border-b border-[var(--border)] hover:bg-[#F8FAFD]"
+                  >
+                    <td className="whitespace-nowrap px-4 py-4 text-[12px] font-medium text-[var(--dark)]">
+                      {request.id}
+                    </td>
 
-                      <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                        {formatDate(
-                          request.submittedDate ||
-                            localDateString(
-                              request.createdAt
-                            )
-                        )}
-                      </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
+                      {formatDate(
+                        request.submittedDate ||
+                          localDateString(request.createdAt),
+                      )}
+                    </td>
 
-                      <td className="px-4 py-4 text-[12px] text-[var(--dark)]">
-                        {request.requestedByName ||
-                          request.requestedBy}
-                      </td>
+                    <td className="px-4 py-4 text-[12px] text-[var(--dark)]">
+                      {request.requestedByName || request.requestedBy}
+                    </td>
 
-                      <td className="px-4 py-4">
-                        <p className="text-[13px] font-medium text-[var(--dark)]">
-                          {request.materialName}
-                        </p>
+                    <td className="px-4 py-4">
+                      <p className="text-[13px] font-medium text-[var(--dark)]">
+                        {request.materialName}
+                      </p>
 
-                        <p className="mt-1 text-[12px] text-[var(--secondary)]">
-                          {request.materialCode}
-                        </p>
-                      </td>
+                      <p className="mt-1 text-[12px] text-[var(--secondary)]">
+                        {request.materialCode}
+                      </p>
+                    </td>
 
-                      <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                        {request.quantity}{" "}
-                        {request.unit}
-                      </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
+                      {request.quantity} {request.unit}
+                    </td>
 
-                      <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
-                        {formatDate(
-                          request.requiredDate
-                        )}
-                      </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
+                      {formatDate(request.requiredDate)}
+                    </td>
 
-                      <td className="px-4 py-4">
-                        <StatusBadge
-                          status={request.status}
-                        />
-                      </td>
+                    <td className="px-4 py-4">
+                      <StatusBadge status={request.status} />
+                    </td>
 
-                      <td className="px-4 py-4">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSuccess("");
-                            setSelectedRequestId(
-                              request.id
-                            );
-                          }}
-                          aria-label={`View request ${request.id}`}
-                          className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-[12px] font-medium text-blue-600 transition hover:bg-blue-50"
-                        >
-                          <Icon className="text-[18px]">
-                            visibility
-                          </Icon>
-
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                )}
+                    <td className="px-4 py-4">
+                      <button
+                        type="button"
+                        disabled={requestsLoading || Boolean(loadError)}
+                        onClick={() => {
+                          setSuccess("");
+                          setSelectedRequestId(request.id);
+                        }}
+                        aria-label={`View request ${request.id}`}
+                        className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-[12px] font-medium text-blue-600 transition hover:bg-blue-50"
+                      >
+                        <Icon className="text-[18px]">visibility</Icon>
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))}
 
                 {!filteredRequests.length && (
                   <tr>
-                    <td
-                      colSpan={8}
-                      className="px-4 py-14 text-center"
-                    >
+                    <td colSpan={8} className="px-4 py-14 text-center">
                       <Icon className="text-[40px] text-[#A8B7CC]">
                         assignment
                       </Icon>
 
                       <p className="mt-3 text-[15px] font-medium text-[var(--dark)]">
-                        {loadError
-                          ? "Requests unavailable"
-                          : locationRequests.length
-                            ? "No matching requests"
-                            : "No material requests yet"}
+                        {requestsLoading
+                          ? "Loading requests…"
+                          : loadError
+                            ? "Requests unavailable"
+                            : locationRequests.length
+                              ? "No matching requests"
+                              : "No material requests yet"}
                       </p>
 
                       <p className="mt-2 text-[13px] text-[var(--secondary)]">
@@ -1065,9 +984,30 @@ export default function MaterialRequests() {
 
           <p className="mt-4 text-[12px] text-[var(--secondary)]">
             {filteredRequests.length
-              ? `Showing 1–${filteredRequests.length} of ${filteredRequests.length} matching requests.`
+              ? `Showing ${(currentPage - 1) * 50 + 1}–${Math.min(currentPage * 50, filteredRequests.length)} of ${filteredRequests.length} matching requests.`
               : "Showing 0 requests."}
           </p>
+          <div className="mt-4 flex items-center justify-end gap-3 text-[13px] text-[var(--secondary)]">
+            <button
+              type="button"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+              className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span>
+              Page {currentPage} of {pages}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage === pages}
+              onClick={() => setPage(currentPage + 1)}
+              className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
         </section>
       </div>
 
@@ -1077,10 +1017,15 @@ export default function MaterialRequests() {
           key={`${loggedUser.id}-${selectedRequest.id}`}
           request={selectedRequest}
           location={location}
-          onClose={() =>
-            setSelectedRequestId(null)
-          }
+          onClose={() => setSelectedRequestId(null)}
           onDecision={handleDecision}
+          reviewBlocked={
+            operationSaving ||
+            requestsLoading ||
+            Boolean(loadError) ||
+            Boolean(pendingOperation) ||
+            Boolean(pendingError)
+          }
         />
       )}
     </StoreManagerLayout>

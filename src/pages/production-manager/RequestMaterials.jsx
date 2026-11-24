@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import ProductionManagerLayout from "../../layouts/ProductionManagerLayout";
 
@@ -34,16 +29,14 @@ const emptyForm = () => ({
   reason: "",
 });
 
-const labelClass =
-  "mb-2 block text-[13px] font-medium text-[var(--dark)]";
+const labelClass = "mb-2 block text-[13px] font-medium text-[var(--dark)]";
 
 const baseInput =
   "h-[46px] w-full rounded-lg border bg-white px-3 " +
   "text-[13px] text-[var(--dark)] outline-none transition " +
   "focus:border-[var(--primary)] focus:ring-2 focus:ring-red-100";
 
-const filterInput =
-  `${baseInput} border-[var(--border)]`;
+const filterInput = `${baseInput} border-[var(--border)]`;
 
 const statusStyles = {
   PENDING: "bg-amber-50 text-amber-700",
@@ -54,33 +47,24 @@ const statusStyles = {
 // HELPER FUNCTIONS
 
 function localDateString(value = new Date()) {
-  const date =
-    value instanceof Date ? value : new Date(value);
-
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
 }
 
 function formatDate(value) {
-  return value
-    ? value.split("-").reverse().join("/")
-    : "-";
+  return value ? value.split("-").reverse().join("/") : "-";
 }
 
 function isValidDate(value) {
-  if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value)
-  ) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return false;
   }
 
-  const [year, month, day] = value
-    .split("-")
-    .map(Number);
+  const [year, month, day] = value.split("-").map(Number);
 
   const date = new Date(0);
 
@@ -96,17 +80,13 @@ function isValidDate(value) {
 
 function normalizeMaterial(item) {
   return {
-    code: String(
-      item.code ?? item.materialCode ?? ""
-    ),
-    name: String(
-      item.name ?? item.materialName ?? ""
-    ),
+    code: String(item.code ?? item.materialCode ?? ""),
+    name: String(item.name ?? item.materialName ?? ""),
     unit: String(item.unit ?? ""),
     active:
       item.isActive !== false &&
       !["inactive", "disabled"].includes(
-        String(item.status ?? "").toLowerCase()
+        String(item.status ?? "").toLowerCase(),
       ),
   };
 }
@@ -114,14 +94,8 @@ function normalizeMaterial(item) {
 function validateForm(form, material) {
   const errors = {};
 
-  if (
-    !material?.active ||
-    !material.code ||
-    !material.name ||
-    !material.unit
-  ) {
-    errors.materialCode =
-      "Please select a valid material.";
+  if (!material?.active || !material.code || !material.name || !material.unit) {
+    errors.materialCode = "Please select a valid material.";
   }
 
   const quantity = Number(form.quantity);
@@ -129,55 +103,41 @@ function validateForm(form, material) {
   if (
     !String(form.quantity ?? "").trim() ||
     !Number.isFinite(quantity) ||
-    quantity <= 0
+    quantity <= 0 ||
+    quantity > 999999999.999 ||
+    !/^(0|[1-9]\d*)(\.\d{1,3})?$/.test(String(quantity))
   ) {
     errors.quantity =
-      "Enter a quantity greater than zero.";
+      "Enter a positive quantity with at most three decimal places.";
   }
 
   if (!isValidDate(form.requiredDate)) {
-    errors.requiredDate =
-      "Please select a valid required date.";
-  } else if (
-    form.requiredDate < localDateString()
-  ) {
-    errors.requiredDate =
-      "Required date cannot be in the past.";
+    errors.requiredDate = "Please select a valid required date.";
+  } else if (form.requiredDate < localDateString()) {
+    errors.requiredDate = "Required date cannot be in the past.";
   }
 
   const reason = String(form.reason ?? "").trim();
 
   if (!reason) {
-    errors.reason =
-      "Please explain why you need this material.";
+    errors.reason = "Please explain why you need this material.";
   } else if (reason.length > 500) {
-    errors.reason =
-      "Reason cannot exceed 500 characters.";
+    errors.reason = "Reason cannot exceed 500 characters.";
   }
 
   return errors;
 }
 
 function validateFilters(filters) {
-  if (
-    filters.fromDate &&
-    !isValidDate(filters.fromDate)
-  ) {
+  if (filters.fromDate && !isValidDate(filters.fromDate)) {
     return "Select a valid From date.";
   }
 
-  if (
-    filters.toDate &&
-    !isValidDate(filters.toDate)
-  ) {
+  if (filters.toDate && !isValidDate(filters.toDate)) {
     return "Select a valid To date.";
   }
 
-  if (
-    filters.fromDate &&
-    filters.toDate &&
-    filters.fromDate > filters.toDate
-  ) {
+  if (filters.fromDate && filters.toDate && filters.fromDate > filters.toDate) {
     return "Submitted From cannot be later than Submitted To.";
   }
 
@@ -205,41 +165,26 @@ function filterRequests(requests, user, filters) {
       }
 
       const submittedDate =
-        request.submittedDate ||
-        localDateString(request.createdAt);
+        request.submittedDate || localDateString(request.createdAt);
 
       const matchesSearch =
         !query ||
-        String(request.materialCode)
-          .toLowerCase()
-          .includes(query) ||
-        String(request.materialName)
-          .toLowerCase()
-          .includes(query);
+        String(request.materialCode).toLowerCase().includes(query) ||
+        String(request.materialName).toLowerCase().includes(query);
 
       const matchesStatus =
-        filters.status === "ALL" ||
-        request.status === filters.status;
+        filters.status === "ALL" || request.status === filters.status;
 
       const matchesFromDate =
-        !filters.fromDate ||
-        submittedDate >= filters.fromDate;
+        !filters.fromDate || submittedDate >= filters.fromDate;
 
-      const matchesToDate =
-        !filters.toDate ||
-        submittedDate <= filters.toDate;
+      const matchesToDate = !filters.toDate || submittedDate <= filters.toDate;
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesFromDate &&
-        matchesToDate
-      );
+      return matchesSearch && matchesStatus && matchesFromDate && matchesToDate;
     })
     .sort(
       (a, b) =>
-        b.createdAt.localeCompare(a.createdAt) ||
-        b.id.localeCompare(a.id)
+        b.createdAt.localeCompare(a.createdAt) || b.sequence - a.sequence,
     );
 }
 
@@ -256,12 +201,7 @@ function Icon({ children, className = "" }) {
 
 // NEW MATERIAL REQUEST POPUP
 
-function RequestModal({
-  location,
-  materials,
-  onClose,
-  onSubmit,
-}) {
+function RequestModal({ location, materials, onClose, onSubmit, blocked }) {
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -270,28 +210,21 @@ function RequestModal({
   const submitting = useRef(false);
 
   const selectedMaterial = materials.find(
-    (item) => item.code === form.materialCode
+    (item) => item.code === form.materialCode,
   );
 
   useEffect(() => {
     const opener = document.activeElement;
-    const previousOverflow =
-      document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
 
     document.body.style.overflow = "hidden";
 
-    dialogRef.current
-      ?.querySelector("select")
-      ?.focus();
+    dialogRef.current?.querySelector("select")?.focus();
 
     return () => {
-      document.body.style.overflow =
-        previousOverflow;
+      document.body.style.overflow = previousOverflow;
 
-      if (
-        opener instanceof HTMLElement &&
-        opener.isConnected
-      ) {
+      if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus();
       }
     };
@@ -315,27 +248,19 @@ function RequestModal({
 
     const controls = [
       ...dialogRef.current.querySelectorAll(
-        'button:not(:disabled), input:not(:disabled), ' +
-          'select:not(:disabled), textarea:not(:disabled), ' +
-          '[tabindex="0"]'
+        "button:not(:disabled), input:not(:disabled), " +
+          "select:not(:disabled), textarea:not(:disabled), " +
+          '[tabindex="0"]',
       ),
-    ].filter(
-      (element) => element.getClientRects().length
-    );
+    ].filter((element) => element.getClientRects().length);
 
     const first = controls[0];
     const last = controls[controls.length - 1];
 
-    if (
-      event.shiftKey &&
-      document.activeElement === first
-    ) {
+    if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last?.focus();
-    } else if (
-      !event.shiftKey &&
-      document.activeElement === last
-    ) {
+    } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault();
       first?.focus();
     }
@@ -356,27 +281,21 @@ function RequestModal({
     }));
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (submitting.current) {
+    if (submitting.current || blocked) {
       return;
     }
 
-    const validation = validateForm(
-      form,
-      selectedMaterial
-    );
+    const validation = validateForm(form, selectedMaterial);
 
     setErrors(validation);
 
     if (Object.keys(validation).length) {
-      const firstField =
-        Object.keys(validation)[0];
+      const firstField = Object.keys(validation)[0];
 
-      dialogRef.current
-        ?.querySelector(`[name="${firstField}"]`)
-        ?.focus();
+      dialogRef.current?.querySelector(`[name="${firstField}"]`)?.focus();
 
       return;
     }
@@ -385,12 +304,12 @@ function RequestModal({
     setSaving(true);
 
     try {
-      onSubmit(form);
+      await onSubmit(form);
     } catch (error) {
       setErrors({
+        ...error.fields,
         general:
-          error?.message ||
-          "Could not save the request. Please try again.",
+          error?.message || "Could not save the request. Please try again.",
       });
 
       submitting.current = false;
@@ -400,9 +319,7 @@ function RequestModal({
 
   const inputClass = (field) =>
     `${baseInput} ${
-      errors[field]
-        ? "border-red-400"
-        : "border-[var(--border)]"
+      errors[field] ? "border-red-400" : "border-[var(--border)]"
     }`;
 
   const errorFor = (field) =>
@@ -466,25 +383,19 @@ function RequestModal({
             aria-label="Close request form"
             className="rounded-md p-1 text-[var(--secondary)] hover:bg-[#F4F8FC] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
           >
-            <Icon className="text-[24px]">
-              close
-            </Icon>
+            <Icon className="text-[24px]">close</Icon>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
           <fieldset
-            disabled={saving}
+            disabled={saving || blocked}
             className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2"
           >
             {/* MATERIAL */}
             <div>
-              <label
-                htmlFor="request-material"
-                className={labelClass}
-              >
-                Material{" "}
-                <span className="text-red-600">*</span>
+              <label htmlFor="request-material" className={labelClass}>
+                Material <span className="text-red-600">*</span>
               </label>
 
               <select
@@ -496,20 +407,13 @@ function RequestModal({
                 required
                 aria-invalid={Boolean(errors.materialCode)}
                 aria-describedby={
-                  errors.materialCode
-                    ? "request-materialCode-error"
-                    : undefined
+                  errors.materialCode ? "request-materialCode-error" : undefined
                 }
               >
-                <option value="">
-                  Select Material
-                </option>
+                <option value="">Select Material</option>
 
                 {materials.map((material) => (
-                  <option
-                    key={material.code}
-                    value={material.code}
-                  >
+                  <option key={material.code} value={material.code}>
                     {material.code} - {material.name}
                   </option>
                 ))}
@@ -526,10 +430,7 @@ function RequestModal({
 
             {/* STORAGE LOCATION */}
             <div>
-              <label
-                htmlFor="request-location"
-                className={labelClass}
-              >
+              <label htmlFor="request-location" className={labelClass}>
                 Storage Location
               </label>
 
@@ -549,12 +450,8 @@ function RequestModal({
             <div>
               <div className="grid grid-cols-[minmax(0,1fr)_90px] gap-3">
                 <div>
-                  <label
-                    htmlFor="request-quantity"
-                    className={labelClass}
-                  >
-                    Quantity Required{" "}
-                    <span className="text-red-600">*</span>
+                  <label htmlFor="request-quantity" className={labelClass}>
+                    Quantity Required <span className="text-red-600">*</span>
                   </label>
 
                   <input
@@ -562,7 +459,8 @@ function RequestModal({
                     name="quantity"
                     type="number"
                     min="0"
-                    step="any"
+                    step="0.001"
+                    max="999999999.999"
                     placeholder="Enter quantity"
                     value={form.quantity}
                     onChange={handleChange}
@@ -570,18 +468,13 @@ function RequestModal({
                     required
                     aria-invalid={Boolean(errors.quantity)}
                     aria-describedby={
-                      errors.quantity
-                        ? "request-quantity-error"
-                        : undefined
+                      errors.quantity ? "request-quantity-error" : undefined
                     }
                   />
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="request-unit"
-                    className={labelClass}
-                  >
+                  <label htmlFor="request-unit" className={labelClass}>
                     Unit
                   </label>
 
@@ -599,12 +492,8 @@ function RequestModal({
 
             {/* REQUIRED DATE */}
             <div>
-              <label
-                htmlFor="request-required-date"
-                className={labelClass}
-              >
-                Required By{" "}
-                <span className="text-red-600">*</span>
+              <label htmlFor="request-required-date" className={labelClass}>
+                Required By <span className="text-red-600">*</span>
               </label>
 
               <input
@@ -618,9 +507,7 @@ function RequestModal({
                 required
                 aria-invalid={Boolean(errors.requiredDate)}
                 aria-describedby={
-                  errors.requiredDate
-                    ? "request-requiredDate-error"
-                    : undefined
+                  errors.requiredDate ? "request-requiredDate-error" : undefined
                 }
               />
 
@@ -629,10 +516,7 @@ function RequestModal({
 
             {/* REASON */}
             <div className="sm:col-span-2">
-              <label
-                htmlFor="request-reason"
-                className={labelClass}
-              >
+              <label htmlFor="request-reason" className={labelClass}>
                 Reason / Production Details{" "}
                 <span className="text-red-600">*</span>
               </label>
@@ -649,14 +533,10 @@ function RequestModal({
                   required
                   aria-invalid={Boolean(errors.reason)}
                   aria-describedby={
-                    errors.reason
-                      ? "request-reason-error"
-                      : undefined
+                    errors.reason ? "request-reason-error" : undefined
                   }
                   className={`min-h-[120px] w-full resize-y rounded-lg border p-4 pb-9 text-[13px] text-[var(--dark)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-red-100 ${
-                    errors.reason
-                      ? "border-red-400"
-                      : "border-[var(--border)]"
+                    errors.reason ? "border-red-400" : "border-[var(--border)]"
                   }`}
                 />
 
@@ -691,16 +571,12 @@ function RequestModal({
 
             <button
               type="submit"
-              disabled={saving || !materials.length}
+              disabled={saving || blocked || !materials.length}
               className="flex h-[44px] items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-6 text-[13px] font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Icon className="text-[20px]">
-                send
-              </Icon>
+              <Icon className="text-[20px]">send</Icon>
 
-              {saving
-                ? "Submitting..."
-                : "Submit Request"}
+              {saving ? "Submitting..." : "Submit Request"}
             </button>
           </div>
         </form>
@@ -713,12 +589,27 @@ function RequestModal({
 
 export default function RequestMaterials() {
   const { loggedUser } = useUsers();
-  const { materials, locations } = useInventory();
+  const {
+    materials,
+    locations,
+    materialsLoading,
+    materialsError,
+    refreshMaterials,
+    locationsLoading,
+    locationsError,
+    refreshLocations,
+  } = useInventory();
 
   const {
     requests,
     submitRequest,
     loadError,
+    requestsLoading,
+    refreshRequests,
+    operationSaving,
+    pendingOperation,
+    pendingError,
+    retryPendingOperation,
   } = useMaterialRequests();
 
   const [filters, setFilters] = useState({
@@ -732,45 +623,28 @@ export default function RequestMaterials() {
   const [filterError, setFilterError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [success, setSuccess] = useState("");
+  const [page, setPage] = useState(1);
+  const [retryError, setRetryError] = useState("");
 
   const location = (locations ?? []).find(
-    (item) =>
-      item.code === loggedUser?.assignedLocation
+    (item) => item.code === loggedUser?.assignedLocation,
   );
 
   const activeMaterials = useMemo(() => {
     return (materials ?? [])
       .map(normalizeMaterial)
-      .filter(
-        (item) =>
-          item.active &&
-          item.code &&
-          item.name &&
-          item.unit
-      )
-      .sort((a, b) =>
-        a.name.localeCompare(b.name)
-      );
+      .filter((item) => item.active && item.code && item.name && item.unit)
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [materials]);
 
   const ownRequests = useMemo(
-    () =>
-      filterRequests(
-        requests,
-        loggedUser,
-        EMPTY_FILTERS
-      ),
-    [requests, loggedUser]
+    () => filterRequests(requests, loggedUser, EMPTY_FILTERS),
+    [requests, loggedUser],
   );
 
   const filteredRequests = useMemo(
-    () =>
-      filterRequests(
-        requests,
-        loggedUser,
-        appliedFilters
-      ),
-    [requests, loggedUser, appliedFilters]
+    () => filterRequests(requests, loggedUser, appliedFilters),
+    [requests, loggedUser, appliedFilters],
   );
 
   const handleFilterChange = (event) => {
@@ -795,29 +669,77 @@ export default function RequestMaterials() {
 
     setFilters({ ...nextFilters });
     setAppliedFilters({ ...nextFilters });
+    setPage(1);
   };
 
   const clearFilters = () => {
     setFilters({ ...EMPTY_FILTERS });
     setAppliedFilters({ ...EMPTY_FILTERS });
+    setPage(1);
     setFilterError("");
   };
 
-  const handleRequestSubmit = (form) => {
-    const request = submitRequest(form);
-
-    setModalOpen(false);
-    clearFilters();
-
-    setSuccess(
-      `${request.id} saved successfully. Status: Pending.`
-    );
+  const handleRequestSubmit = async (form) => {
+    try {
+      const request = await submitRequest(form);
+      setModalOpen(false);
+      clearFilters();
+      setSuccess(
+        `${request.id} saved successfully. Status: ${request.status.toLowerCase()}.`,
+      );
+    } catch (error) {
+      if (error.requestPending) {
+        setModalOpen(false);
+        return;
+      }
+      throw error;
+    }
   };
 
+  const pages = Math.max(1, Math.ceil(filteredRequests.length / 50));
+  const currentPage = Math.min(page, pages);
+  const pageRows = filteredRequests.slice(
+    (currentPage - 1) * 50,
+    currentPage * 50,
+  );
+  const handleRetryPending = async () => {
+    if (operationSaving) return;
+    setRetryError("");
+    setSuccess("");
+    try {
+      const request = await retryPendingOperation();
+      setSuccess(
+        `${request.id} confirmed. Status: ${request.status.toLowerCase()}.`,
+      );
+    } catch (error) {
+      setRetryError(error.message);
+    }
+  };
   if (
-    loggedUser?.role !== "PRODUCTION_MANAGER" ||
-    !location
-  ) {
+    loggedUser?.role === "PRODUCTION_MANAGER" &&
+    !location &&
+    (locationsLoading || locationsError)
+  )
+    return (
+      <ProductionManagerLayout>
+        <div className="rounded-xl bg-white p-6">
+          <p role="status">
+            {locationsLoading
+              ? "Loading your assigned location…"
+              : locationsError}
+          </p>
+          <button
+            type="button"
+            onClick={refreshLocations}
+            className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-white"
+          >
+            Retry location
+          </button>
+        </div>
+      </ProductionManagerLayout>
+    );
+
+  if (loggedUser?.role !== "PRODUCTION_MANAGER" || !location) {
     return (
       <ProductionManagerLayout>
         <div className="rounded-xl border border-[var(--border)] bg-white p-6 shadow-sm">
@@ -855,9 +777,7 @@ export default function RequestMaterials() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {/* LOCATION */}
             <div className="flex items-center gap-3 rounded-xl border border-[#E5EDFA] bg-[#EAF2FE] px-4 py-3">
-              <Icon className="text-[25px] text-[#315B91]">
-                location_on
-              </Icon>
+              <Icon className="text-[25px] text-[#315B91]">location_on</Icon>
 
               <div className="border-l border-[#C4D6F1] pl-3">
                 <p className="text-[11px] text-[var(--secondary)]">
@@ -873,22 +793,42 @@ export default function RequestMaterials() {
             {/* OPEN POPUP */}
             <button
               type="button"
-              disabled={Boolean(loadError)}
+              disabled={
+                Boolean(loadError) ||
+                requestsLoading ||
+                operationSaving ||
+                Boolean(pendingOperation) ||
+                Boolean(pendingError) ||
+                materialsLoading ||
+                Boolean(materialsError)
+              }
               onClick={() => {
                 setSuccess("");
                 setModalOpen(true);
               }}
               className="flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--primary)] px-5 text-[13px] font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Icon className="text-[22px]">
-                add
-              </Icon>
-
+              <Icon className="text-[22px]">add</Icon>
               Make Material Request
             </button>
           </div>
         </div>
 
+        {materialsError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+          >
+            <p>{materialsError}</p>
+            <button
+              type="button"
+              onClick={refreshMaterials}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+            >
+              Retry materials
+            </button>
+          </div>
+        )}
         {/* SUCCESS */}
         {success && (
           <div
@@ -896,9 +836,7 @@ export default function RequestMaterials() {
             className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-[13px] text-green-700"
           >
             <span className="flex items-center gap-2">
-              <Icon className="text-[20px]">
-                check_circle
-              </Icon>
+              <Icon className="text-[20px]">check_circle</Icon>
 
               {success}
             </span>
@@ -909,21 +847,63 @@ export default function RequestMaterials() {
               onClick={() => setSuccess("")}
               className="rounded p-1 hover:bg-green-100"
             >
-              <Icon className="text-[18px]">
-                close
-              </Icon>
+              <Icon className="text-[18px]">close</Icon>
             </button>
           </div>
         )}
 
         {/* STORAGE ERROR */}
+        {requestsLoading && (
+          <p role="status" className="mt-4 text-[13px] text-[var(--secondary)]">
+            Refreshing material requests…
+          </p>
+        )}
         {loadError && (
-          <p
+          <div
             role="alert"
             className="mt-5 rounded-lg bg-red-50 p-4 text-[13px] text-red-700"
           >
-            {loadError}
-          </p>
+            <p>{loadError} Previously loaded requests may be out of date.</p>
+            <button
+              type="button"
+              onClick={refreshRequests}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-white"
+            >
+              Retry loading
+            </button>
+          </div>
+        )}
+        {(pendingOperation || pendingError) && (
+          <div
+            role="alert"
+            className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900"
+          >
+            <p className="font-semibold">
+              Saved request operation needs confirmation
+            </p>
+            <p className="mt-2">
+              {pendingError ||
+                "An earlier operation has not been confirmed. Resolve it before entering another one."}
+            </p>
+            {pendingOperation && (
+              <>
+                <p className="mt-2">
+                  {pendingOperation.kind === "SUBMIT"
+                    ? `New request · ${pendingOperation.body.materialCode} · ${pendingOperation.body.quantity}`
+                    : `${pendingOperation.targetId} · ${pendingOperation.body.status}`}
+                </p>
+                <button
+                  type="button"
+                  disabled={operationSaving}
+                  onClick={handleRetryPending}
+                  className="mt-3 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white disabled:opacity-50"
+                >
+                  {operationSaving ? "Confirming…" : "Retry saved operation"}
+                </button>
+              </>
+            )}
+            {retryError && <p className="mt-3 text-red-700">{retryError}</p>}
+          </div>
         )}
 
         {/* FILTER FORM */}
@@ -937,10 +917,7 @@ export default function RequestMaterials() {
           <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 2xl:grid-cols-[minmax(220px,1.7fr)_minmax(140px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto]">
             {/* MATERIAL SEARCH */}
             <div>
-              <label
-                htmlFor="requests-search"
-                className={labelClass}
-              >
+              <label htmlFor="requests-search" className={labelClass}>
                 Material Code / Name
               </label>
 
@@ -963,10 +940,7 @@ export default function RequestMaterials() {
 
             {/* STATUS DROPDOWN */}
             <div>
-              <label
-                htmlFor="requests-status"
-                className={labelClass}
-              >
+              <label htmlFor="requests-status" className={labelClass}>
                 Status
               </label>
 
@@ -978,13 +952,8 @@ export default function RequestMaterials() {
                 className={filterInput}
               >
                 {REQUEST_STATUSES.map((status) => (
-                  <option
-                    key={status.value}
-                    value={status.value}
-                  >
-                    {status.value === "ALL"
-                      ? "All Statuses"
-                      : status.label}
+                  <option key={status.value} value={status.value}>
+                    {status.value === "ALL" ? "All Statuses" : status.label}
                   </option>
                 ))}
               </select>
@@ -992,10 +961,7 @@ export default function RequestMaterials() {
 
             {/* FROM DATE */}
             <div>
-              <label
-                htmlFor="requests-from"
-                className={labelClass}
-              >
+              <label htmlFor="requests-from" className={labelClass}>
                 Submitted From
               </label>
 
@@ -1011,10 +977,7 @@ export default function RequestMaterials() {
 
             {/* TO DATE */}
             <div>
-              <label
-                htmlFor="requests-to"
-                className={labelClass}
-              >
+              <label htmlFor="requests-to" className={labelClass}>
                 Submitted To
               </label>
 
@@ -1048,10 +1011,7 @@ export default function RequestMaterials() {
           </div>
 
           {filterError && (
-            <p
-              role="alert"
-              className="mt-3 text-[13px] text-red-600"
-            >
+            <p role="alert" className="mt-3 text-[13px] text-red-600">
               {filterError}
             </p>
           )}
@@ -1075,9 +1035,7 @@ export default function RequestMaterials() {
               className="rounded-full bg-[#EAF2FE] px-3 py-1 text-[12px] font-medium text-[var(--dark)]"
             >
               {filteredRequests.length}{" "}
-              {filteredRequests.length === 1
-                ? "Request"
-                : "Requests"}
+              {filteredRequests.length === 1 ? "Request" : "Requests"}
             </span>
           </div>
 
@@ -1106,7 +1064,7 @@ export default function RequestMaterials() {
               </thead>
 
               <tbody>
-                {filteredRequests.map((request) => (
+                {pageRows.map((request) => (
                   <tr
                     key={request.id}
                     className="border-b border-[var(--border)] hover:bg-[#F8FAFD]"
@@ -1118,7 +1076,7 @@ export default function RequestMaterials() {
                     <td className="whitespace-nowrap px-4 py-4 text-[12px] text-[var(--dark)]">
                       {formatDate(
                         request.submittedDate ||
-                          localDateString(request.createdAt)
+                          localDateString(request.createdAt),
                       )}
                     </td>
 
@@ -1152,8 +1110,7 @@ export default function RequestMaterials() {
                         }`}
                       >
                         {REQUEST_STATUSES.find(
-                          (status) =>
-                            status.value === request.status
+                          (status) => status.value === request.status,
                         )?.label || request.status}
                       </span>
                     </td>
@@ -1163,20 +1120,19 @@ export default function RequestMaterials() {
                 {/* EMPTY STATE */}
                 {!filteredRequests.length && (
                   <tr>
-                    <td
-                      colSpan={7}
-                      className="px-4 py-14 text-center"
-                    >
+                    <td colSpan={7} className="px-4 py-14 text-center">
                       <Icon className="text-[40px] text-[#A8B7CC]">
                         assignment
                       </Icon>
 
                       <p className="mt-3 text-[15px] font-medium text-[var(--dark)]">
-                        {loadError
-                          ? "Requests unavailable"
-                          : ownRequests.length
-                            ? "No matching requests"
-                            : "No material requests yet"}
+                        {requestsLoading
+                          ? "Loading requests…"
+                          : loadError
+                            ? "Requests unavailable"
+                            : ownRequests.length
+                              ? "No matching requests"
+                              : "No material requests yet"}
                       </p>
 
                       <p className="mt-2 text-[13px] text-[var(--secondary)]">
@@ -1195,9 +1151,30 @@ export default function RequestMaterials() {
 
           <p className="mt-4 text-[12px] text-[var(--secondary)]">
             {filteredRequests.length
-              ? `Showing 1–${filteredRequests.length} of ${filteredRequests.length} matching requests.`
+              ? `Showing ${(currentPage - 1) * 50 + 1}–${Math.min(currentPage * 50, filteredRequests.length)} of ${filteredRequests.length} matching requests.`
               : "Showing 0 requests."}
           </p>
+          <div className="mt-4 flex items-center justify-end gap-3 text-[13px] text-[var(--secondary)]">
+            <button
+              type="button"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+              className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span>
+              Page {currentPage} of {pages}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage === pages}
+              onClick={() => setPage(currentPage + 1)}
+              className="rounded-lg border border-[var(--border)] bg-[#EAF2FE] px-4 py-2 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
         </section>
       </div>
 
@@ -1209,6 +1186,13 @@ export default function RequestMaterials() {
           materials={activeMaterials}
           onClose={() => setModalOpen(false)}
           onSubmit={handleRequestSubmit}
+          blocked={
+            operationSaving ||
+            Boolean(pendingOperation) ||
+            Boolean(pendingError) ||
+            materialsLoading ||
+            Boolean(materialsError)
+          }
         />
       )}
     </ProductionManagerLayout>

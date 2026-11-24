@@ -10,6 +10,7 @@ import { locationRoutes } from "./location-routes.js";
 import { categoryRoutes } from "./category-routes.js";
 import { materialRoutes, verifyCategoryUnused } from "./material-routes.js";
 import { stockRoutes, transactionRoutes } from "./stock-routes.js";
+import { materialRequestRoutes } from "./material-request-routes.js";
 import { ApiError, errorHandler } from "./errors.js";
 import { createAuthentication, requireTrustedOrigin } from "./security.js";
 
@@ -95,6 +96,7 @@ export function createApp(
   );
   app.use("/api/stock", stockRoutes(db, security));
   app.use("/api/transactions", transactionRoutes(db, security));
+  app.use("/api/material-requests", materialRequestRoutes(db, security));
   app.use((req, res) =>
     res.status(404).json({
       success: false,
