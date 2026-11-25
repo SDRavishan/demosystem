@@ -85,7 +85,7 @@ export async function applyStockChange(
   });
   if (queueAlert)
     await connection.execute(
-      "INSERT INTO stock_alert_outbox (transaction_id, payload_json) VALUES (?, ?)",
+      "INSERT INTO stock_alert_outbox (transaction_id, payload_json, available_at, created_at) VALUES (?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
       [
         insert.insertId,
         JSON.stringify({
