@@ -13,6 +13,7 @@ import { stockRoutes, transactionRoutes } from "./stock-routes.js";
 import { materialRequestRoutes } from "./material-request-routes.js";
 import { stockAdjustmentRoutes } from "./stock-adjustment-routes.js";
 import { stockTransferRoutes } from "./stock-transfer-routes.js";
+import { reportRoutes } from "./report-routes.js";
 import { ApiError, errorHandler } from "./errors.js";
 import { createAuthentication, requireTrustedOrigin } from "./security.js";
 
@@ -40,6 +41,7 @@ export function createApp(
       credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "X-CSRF-Token"],
+      exposedHeaders: ["Content-Disposition", "X-Request-ID"],
     }),
   );
   app.use("/api", (req, res, next) => {
@@ -101,6 +103,7 @@ export function createApp(
   app.use("/api/material-requests", materialRequestRoutes(db, security));
   app.use("/api/stock-adjustments", stockAdjustmentRoutes(db, security));
   app.use("/api/stock-transfers", stockTransferRoutes(db, security));
+  app.use("/api/reports", reportRoutes(db, security));
   app.use((req, res) =>
     res.status(404).json({
       success: false,
