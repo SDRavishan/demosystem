@@ -1,7 +1,6 @@
 import ProductionManagerLayout from "../../layouts/ProductionManagerLayout";
 import StockAssistant from "../shared/StockAssistant";
-
-function ProductionStockAssistant() {
+export default function ProductionStockAssistant() {
   return (
     <StockAssistant
       Layout={ProductionManagerLayout}
@@ -9,5 +8,3 @@ function ProductionStockAssistant() {
     />
   );
 }
-
-export default ProductionStockAssistant;

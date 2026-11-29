@@ -15,6 +15,7 @@ import { stockAdjustmentRoutes } from "./stock-adjustment-routes.js";
 import { stockTransferRoutes } from "./stock-transfer-routes.js";
 import { reportRoutes } from "./report-routes.js";
 import { dashboardRoutes } from "./dashboard-routes.js";
+import { stockAssistantRoutes } from "./assistant-routes.js";
 import { ApiError, errorHandler } from "./errors.js";
 import { createAuthentication, requireTrustedOrigin } from "./security.js";
 
@@ -25,6 +26,7 @@ export function createApp(
     verifyLocationCanDeactivate = null,
     verifyCategoryCanDelete = verifyCategoryUnused,
     verifyMaterialCanDelete = null,
+    assistantOptions = {},
   } = {},
 ) {
   const app = express();
@@ -106,6 +108,10 @@ export function createApp(
   app.use("/api/stock-transfers", stockTransferRoutes(db, security));
   app.use("/api/reports", reportRoutes(db, security));
   app.use("/api/dashboard", dashboardRoutes(db, security));
+  app.use(
+    "/api/stock-assistant",
+    stockAssistantRoutes(db, security, assistantOptions),
+  );
   app.use((req, res) =>
     res.status(404).json({
       success: false,
